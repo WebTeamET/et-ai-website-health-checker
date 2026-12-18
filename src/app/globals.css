@@ -1,0 +1,520 @@
+@import "tailwindcss";
+/* Don't scan the dev server's own output or the local scan store for class names
+   (both change constantly and never contain our classes). */
+@source not "../../.next";
+@source not "../../data";
+
+/* =====================================================================
+   Encircle theme, matched to encircletechnologies.com (index-v3):
+   light-grey page, white cards, no backdrop (embedded in the main site),
+   gold accents, Geist + Geist Mono, mono pill labels with a gold spark.
+
+   Accessibility rule for this tool: gold (#eda800) is used for fills,
+   rings and underlines only. Gold-coloured TEXT uses --color-gold-text
+   (#8d6500, 5.3:1 on the page grey) so we pass our own checks.
+   ===================================================================== */
+@theme {
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jbmono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-btn: var(--font-figtree), var(--font-inter), system-ui, sans-serif;
+  /* Readability floor: the smallest text in the tool is 13px, body-small is 15px. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.55;
+
+  --color-page: #f5f6f8;
+  --color-ink: #141414;
+  --color-muted: #4b5058;
+  --color-line: rgb(20 24 32 / 0.09);
+  --color-gold: #eda800;
+  --color-gold-2: #f6c445;
+  --color-gold-deep: #c98a00;
+  --color-gold-text: #8d6500;
+  --color-gold-wash: #fff6dc;
+
+  --radius-panel: 20px;
+  --ease-brand: cubic-bezier(0.65, 0, 0.25, 1);
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 64px; /* keep focused elements clear of the sticky tab bar */
+  }
+
+  body {
+    @apply bg-page text-ink font-sans antialiased;
+    line-height: 1.55;
+    overflow-x: hidden;
+  }
+
+  /* Liquid backdrop: soft gold, white and cool-grey blobs drifting behind the glass. */
+  /* No decorative backdrop: the tool sits inside the main site's page. */
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 6px rgb(237 168 0 / 0.45);
+  }
+
+  code,
+  pre {
+    @apply font-mono;
+  }
+}
+
+@keyframes liquid-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  50% { transform: translate3d(3%, -2%, 0) scale(1.06) rotate(4deg); }
+  100% { transform: translate3d(-3%, 3%, 0) scale(1.02) rotate(-3deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* Component utilities (@utility so they can be composed with @apply). */
+@utility glass {
+  border: 1px solid rgb(255 255 255 / 0.78);
+  background: rgb(255 255 255 / 0.55);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 10px 40px rgb(15 23 42 / 0.06);
+}
+/* Solid content card: crisp white surface, hairline border, soft shadow. */
+@utility card {
+  @apply rounded-[18px] border border-[#e4e6ea] bg-white;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 8px 24px -12px rgb(16 24 40 / 0.08);
+}
+/* Solid inner tile inside a glass panel */
+@utility tile {
+  @apply rounded-xl border border-[#eceef1] bg-[#fafafb];
+}
+
+@utility btn {
+  @apply inline-flex h-11 items-center justify-center gap-2 rounded-[10px] px-5 text-[15px] font-medium whitespace-nowrap transition-[background-color,box-shadow,transform] duration-300 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60;
+}
+/* Full-width page frame, shared by every page of the tool */
+@utility page-wide {
+  @apply px-4 py-8 sm:px-6 lg:px-10;
+}
+@utility btn-gold {
+  @apply btn bg-gold text-ink;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
+  &:hover:not(:disabled) {
+    background: var(--color-gold-2);
+    box-shadow: 0 0 0 4px rgb(237 168 0 / 0.2), 0 8px 28px rgb(237 168 0 / 0.35);
+  }
+}
+@utility btn-dark {
+  /* Gold, not black: the reference site uses no black fills. */
+  @apply btn bg-gold font-semibold text-ink hover:bg-[#d49600];
+}
+@utility btn-ghost {
+  @apply btn border border-ink/15 bg-white/70 text-ink hover:bg-white;
+}
+/* Outline pill with a gold orbit edge, like "Get in touch" on the main site */
+@utility btn-orbit {
+  @apply btn rounded-full border border-ink/20 bg-white/60 px-6 hover:bg-white;
+  box-shadow: inset -2px -2px 0 -0.5px var(--color-gold);
+}
+
+/* Mono uppercase pill label with a gold four-point spark */
+@utility pill {
+  @apply glass inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-mono text-xs tracking-[0.06em] uppercase;
+}
+@utility spark {
+  @apply inline-block size-[11px] flex-none bg-gold;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+}
+@utility mono-label {
+  @apply font-mono text-xs tracking-[0.08em] text-muted uppercase;
+}
+
+@utility h-display {
+  @apply font-medium tracking-[-0.035em] text-balance;
+  line-height: 1.05;
+}
+/* Accent word: ink text on a gold highlighter stroke (an accessible gold accent) */
+@utility accent {
+  background: linear-gradient(transparent 62%, rgb(237 168 0 / 0.55) 62%, rgb(246 196 69 / 0.55) 92%, transparent 92%);
+  padding: 0 0.08em;
+}
+
+@utility field {
+  @apply rounded-[10px] border border-ink/15 bg-white px-3 py-2 text-sm text-ink;
+}
+
+/* Printed report: keep colours (browsers drop backgrounds by default), full-bleed cover, page numbers. */
+@page {
+  size: A4;
+  margin: 13mm 12mm 15mm;
+  @bottom-left { content: "Website health report by Encircle Technologies · encircletechnologies.com"; font: 8pt sans-serif; color: #5f6670; }
+  @bottom-right { content: counter(page); font: 8pt sans-serif; color: #5f6670; }
+}
+@page cover {
+  margin: 0;
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+}
+.report-cover { page: cover; }
+
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .no-print { display: none !important; }
+  body { background: white; }
+  .card, .glass {
+    background: white !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    border-color: #e5e7eb !important;
+    break-inside: avoid;
+  }
+}
+
+/* Browser autofill paints inputs blue; keep the field white. */
+input:-webkit-autofill,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 100px #fff inset;
+  -webkit-text-fill-color: var(--color-ink);
+}
+/* Inside an iframe the host page provides the background. */
+html.embedded body { background: transparent; }
+
+/* Native dropdowns: custom chevron with room so the arrow never touches the edge. */
+select {
+  /* No vertical padding: the browser centres the text, and "field" padding would cut it at h-9. */
+  padding-block: 0;
+  line-height: normal;
+  text-overflow: ellipsis;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%235f6670' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 12px 8px;
+  padding-right: 2.5rem !important;
+  cursor: pointer;
+}
+
+/* Hand cursor on everything clickable (Tailwind v4 leaves buttons with the arrow).
+   In the base layer, so cursor-* utilities can still override it. */
+@layer base {
+  a[href],
+  button,
+  summary,
+  select,
+  [role="button"],
+  [role="tab"],
+  input:is([type="submit"], [type="button"], [type="checkbox"], [type="radio"], [type="file"]),
+  label:has(input:is([type="checkbox"], [type="radio"], [type="file"])) {
+    cursor: pointer;
+  }
+  :is(button, input, select):disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* =====================================================================
+   Result page look (approved prototype, from the encircle-ai reference):
+   faint gold grid with drifting glows, pulsing dot labels, comet-edge
+   buttons, orbiting category chips, cream dotted cards, lift on hover.
+   Every animation here stops for visitors who ask for reduced motion.
+   ===================================================================== */
+@keyframes ec-orbit-run { to { stroke-dashoffset: -100; } }
+@keyframes ec-ping { 0% { box-shadow: 0 0 0 0 rgb(237 168 0 / 0.55); } 80%, 100% { box-shadow: 0 0 0 7px rgb(237 168 0 / 0); } }
+@keyframes ec-drift { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(4%, 3%, 0); } }
+@keyframes ec-spin { to { transform: rotate(360deg); } }
+@keyframes ec-unspin { to { transform: rotate(-360deg); } }
+@keyframes ec-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes ec-mark { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
+@keyframes ec-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes ec-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
+
+/* Page backdrop: faint gold grid, faded at the edges, with two slow peach glows. */
+.ec-backdrop {
+  background-image: linear-gradient(rgb(237 168 0 / 0.07) 1px, transparent 1px), linear-gradient(90deg, rgb(237 168 0 / 0.07) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 90% 70% at 50% 20%, #000 30%, transparent 85%);
+}
+.ec-glow { animation: ec-drift 18s ease-in-out infinite; }
+
+/* Pulsing gold dot for labels. */
+@utility ec-ping { @apply inline-block size-1.5 flex-none rounded-full bg-gold; animation: ec-ping 2s ease-out infinite; }
+/* Outline label pill with the pulsing dot. */
+@utility ec-label {
+  @apply inline-flex items-center gap-2 rounded-full border border-gold bg-[#fffaf0] px-3.5 py-1.5 text-[13px] font-semibold text-gold-text;
+}
+/* Cream card with a dot pattern fading in from the right. */
+@utility ec-cream { @apply relative isolate rounded-[26px] border border-[#f0dca8] bg-[#fffaf0]; }
+.ec-dots::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background-image: radial-gradient(rgb(237 168 0 / 0.28) 1px, transparent 1.2px);
+  background-size: 15px 15px;
+  mask-image: linear-gradient(to left, #000, transparent 45%);
+}
+/* Orange gradient line along a card's top edge. */
+@utility ec-topline { @apply absolute inset-x-0 top-0 h-[3px] bg-linear-to-r from-[#f9b233] to-[#e8521c]; }
+/* Lifts a little on hover; its arrow (.ec-arrow) slides. */
+@utility ec-lift {
+  @apply transition-[transform,box-shadow,border-color] duration-300;
+  &:hover { transform: translateY(-4px); box-shadow: 0 22px 40px -26px rgb(60 40 0 / 0.5); border-color: rgb(237 168 0 / 0.6); }
+  &:hover .ec-arrow { transform: translateX(4px); }
+}
+.ec-arrow { display: inline-block; transition: transform 0.3s; }
+.ec-nudge { animation: ec-nudge 2.4s ease-in-out infinite; }
+.ec-rise { animation: ec-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.ec-bob { animation: ec-bob 5s ease-in-out infinite; }
+/* Highlighter stroke that draws itself under a word. */
+.ec-mark {
+  background: linear-gradient(transparent 60%, rgb(246 196 69 / 0.6) 60%, rgb(246 196 69 / 0.6) 92%, transparent 92%) no-repeat;
+  animation: ec-mark 1s 0.5s cubic-bezier(0.65, 0, 0.25, 1) both;
+}
+
+/* Orbit button, copied from encircle-ai.vercel.app (.btn in its v6.css): a faint outline track and a
+   gold comet (tail, body, head) that keeps travelling round the border; on hover a gold bubble grows
+   from where the mouse came in, a second comet joins half a lap ahead, the comets turn white and the
+   ring glows. The ring is an SVG path drawn to the button's size by <OrbitButton>. */
+.ec-btn {
+  --x: 50%; --y: 50%; --bubble: var(--color-gold); --orbit-speed: 3.6s;
+  position: relative; isolation: isolate; overflow: hidden;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 52px; padding: 15px 30px; border: 0; border-radius: 999px;
+  background: #fff; color: var(--color-ink); font-family: var(--font-btn); font-size: 16px; font-weight: 500; line-height: 1.2;
+  white-space: nowrap; transition: color 0.45s ease;
+}
+.ec-btn.ec-btn-gold { background: var(--color-gold); font-weight: 600; }
+.ec-btn.ec-btn-outline { background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-ink); }
+.ec-btn.ec-btn-outline::after { display: none; }
+.ec-btn:disabled { cursor: not-allowed; opacity: 0.7; }
+.ec-btn::before {
+  content: ""; position: absolute; left: var(--x); top: var(--y); z-index: -1; width: 300%; aspect-ratio: 1;
+  border-radius: 50%; background: var(--bubble); transform: translate(-50%, -50%) scale(0);
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1); pointer-events: none;
+}
+/* Plain outline until the ring has been drawn. */
+.ec-btn::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px rgb(26 26 26 / 0.16); pointer-events: none; }
+.ec-btn.has-orbit::after { display: none; }
+.ec-btn:hover:not(:disabled)::before, .ec-btn:focus-visible::before { transform: translate(-50%, -50%) scale(1); }
+.ec-btn-orbit { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; transition: filter 0.45s ease; }
+.ec-btn-orbit path { fill: none; stroke-width: 2; stroke-linecap: round; }
+.ec-btn-orbit .t { stroke: rgb(26 26 26 / 0.16); transition: stroke 0.45s ease; }
+.ec-btn-orbit .c1, .ec-btn-orbit .c2, .ec-btn-orbit .c3 {
+  animation: ec-orbit-run var(--orbit-speed) linear infinite;
+  animation-delay: calc(var(--orbit-speed) * -1 * (var(--lag) + var(--phase, 0)));
+  transition: stroke 0.45s ease;
+}
+.ec-btn-orbit .c1 { --lag: 0; stroke: var(--color-gold); stroke-dasharray: 26 74; opacity: 0.25; }
+.ec-btn-orbit .c2 { --lag: 0.1; stroke: var(--color-gold); stroke-dasharray: 16 84; opacity: 0.7; }
+.ec-btn-orbit .c3 { --lag: 0.2; stroke: #d49600; stroke-dasharray: 6 94; stroke-width: 2.5; }
+.ec-btn-orbit .twin { --phase: 0.5; opacity: 0; transition: opacity 0.45s ease; }
+.ec-btn:hover:not(:disabled) .ec-btn-orbit .t, .ec-btn:focus-visible .ec-btn-orbit .t { stroke: rgb(255 255 255 / 0.35); }
+.ec-btn:hover:not(:disabled) .ec-btn-orbit :is(.c1, .c2, .c3), .ec-btn:focus-visible .ec-btn-orbit :is(.c1, .c2, .c3) { stroke: #fff; }
+.ec-btn:hover:not(:disabled) .ec-btn-orbit .twin, .ec-btn:focus-visible .ec-btn-orbit .twin { opacity: 1; }
+.ec-btn:hover:not(:disabled) .ec-btn-orbit, .ec-btn:focus-visible .ec-btn-orbit { filter: drop-shadow(0 0 4px rgb(237 168 0 / 0.65)); }
+
+/* Orbiting chips: the ring turns, each chip turns back so its text stays level.
+   Hover, keyboard focus or the pause button stop it (WCAG 2.2.2). */
+.ec-orbit { animation: ec-spin 60s linear infinite; }
+.ec-orbit .ec-upright { animation: ec-unspin 60s linear infinite; }
+.ec-orbit-wrap:hover .ec-orbit, .ec-orbit-wrap:hover .ec-upright,
+.ec-orbit-wrap:focus-within .ec-orbit, .ec-orbit-wrap:focus-within .ec-upright,
+.ec-orbit-wrap[data-paused] .ec-orbit, .ec-orbit-wrap[data-paused] .ec-upright { animation-play-state: paused; }
+.ec-spin-slow { animation: ec-spin 40s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ec-glow, .ec-ping, .ec-nudge, .ec-rise, .ec-bob, .ec-mark,
+  .ec-orbit, .ec-orbit .ec-upright, .ec-spin-slow { animation: none !important; }
+  .ec-mark { background-size: 100% 100%; }
+  .ec-btn-orbit g { display: none; }
+  .ec-lift:hover { transform: none; }
+}
+@media print {
+  .ec-backdrop, .ec-glow { display: none; }
+}
+
+/* Scroll reveal, as on encircle-ai.vercel.app: when a section (.ec-reveal) scrolls into view,
+   useReveal() sets data-in. Its parts fade up one after another; labels ([data-r="label"]) slide
+   in from the left and headings ([data-r="title"]) rise out of a soft blur. Cards in a
+   [data-stagger] list follow in turn. Always shown in print and with reduced motion. */
+.ec-reveal > *, .ec-reveal [data-r], .ec-reveal [data-stagger] > * {
+  transition: opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), translate 0.8s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.ec-reveal:not([data-in]) > *, .ec-reveal:not([data-in]) [data-stagger] > * { opacity: 0; translate: 0 22px; }
+.ec-reveal:not([data-in]) [data-r="label"] { opacity: 0; translate: -14px 0; }
+.ec-reveal:not([data-in]) [data-r="title"] { opacity: 0; translate: 0 18px; filter: blur(4px); }
+.ec-reveal > :nth-child(2), .ec-reveal [data-r="title"], .ec-reveal [data-stagger] > :nth-child(2) { transition-delay: 0.12s; }
+.ec-reveal > :nth-child(3), .ec-reveal [data-stagger] > :nth-child(3) { transition-delay: 0.24s; }
+.ec-reveal > :nth-child(n + 4), .ec-reveal [data-stagger] > :nth-child(4) { transition-delay: 0.36s; }
+.ec-reveal [data-stagger] > :nth-child(n + 5) { transition-delay: 0.48s; }
+@media (prefers-reduced-motion: reduce) {
+  .ec-reveal > *, .ec-reveal [data-r], .ec-reveal [data-stagger] > * { opacity: 1 !important; translate: none !important; filter: none !important; }
+}
+@media print {
+  .ec-reveal > *, .ec-reveal [data-r], .ec-reveal [data-stagger] > * { opacity: 1 !important; translate: none !important; filter: none !important; }
+}
+
+/* =====================================================================
+   Reference-match result page (encircle-ai.vercel.app service page):
+   section label with a short gold line, 48px titles, hero panel with
+   cursor grid and stripe band, dashed divider, switch-look rows.
+   ===================================================================== */
+/* Section label as on the reference: white pill, beige border, grey caps, small gold dot. */
+@utility ec-eyebrow {
+  @apply inline-flex items-center gap-2 rounded-full border border-[#e6e0d2] bg-white py-1.5 pr-3 pl-2.5 text-[11.5px] leading-none font-semibold tracking-[0.1em] text-muted uppercase;
+  &::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--color-gold); }
+}
+@utility ec-h2 { @apply text-[clamp(2rem,1.5rem+1.5vw,2.625rem)] leading-[1.04] font-extrabold tracking-[-0.04em] text-ink; }
+@utility ec-sub { @apply max-w-[720px] text-[16.5px] leading-[1.6] text-muted; }
+@utility ec-badge { @apply inline-block rounded-full border border-gold/60 bg-[#fffaf0] px-3.5 py-[7px] text-[12.5px] leading-[1.3] font-semibold text-gold-text; }
+/* Orange highlighter under the hero's last words, drawn in. */
+.ec-hl {
+  padding: 0 0.04em;
+  background: linear-gradient(90deg, rgb(249 178 51 / 0.7), rgb(242 140 30 / 0.7)) no-repeat 0 86% / 100% 30%;
+  animation: ec-hl 1.4s cubic-bezier(0.65, 0, 0.25, 1) 0.5s both;
+}
+@keyframes ec-hl { from { background-size: 0% 30%; } }
+/* Hero panel background: two soft glows, drifting gold dots on the right. */
+.ec-hero-bg {
+  background: radial-gradient(60% 70% at 85% 40%, rgb(249 178 51 / 0.16), transparent 70%), radial-gradient(40% 50% at 10% 0%, rgb(242 140 30 / 0.07), transparent 70%), #fff;
+}
+.ec-hero-dots {
+  background: radial-gradient(circle, rgb(201 141 18 / 0.28) 1px, transparent 1.4px) 0 0 / 22px 22px;
+  mask-image: linear-gradient(90deg, transparent 30%, #000 75%);
+  animation: ec-dots 40s linear infinite;
+}
+@keyframes ec-dots { to { background-position: 22px 22px; } }
+/* Grid whose gold copy shows only in a circle round the cursor (--gx/--gy/--on set by HeroGrid). */
+.ec-hero-grid {
+  background-image: linear-gradient(rgb(15 15 16 / 0.045) 1px, transparent 1px), linear-gradient(90deg, rgb(15 15 16 / 0.045) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: linear-gradient(90deg, #000, #000 55%, transparent);
+}
+.ec-hero-grid::after {
+  content: ""; position: absolute; inset: 0; opacity: var(--on, 0); transition: opacity 0.4s;
+  background-image: linear-gradient(rgb(237 168 0 / 0.55) 1px, transparent 1px), linear-gradient(90deg, rgb(237 168 0 / 0.55) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(180px circle at var(--gx, 50%) var(--gy, 50%), #000, transparent 70%);
+}
+/* Stripe band: orange halftone fading up into gold, orange and orange-red stripes. */
+.ec-stripes { position: absolute; inset-inline: 0; bottom: 0; height: 84px; pointer-events: none; }
+.ec-stripes::before {
+  content: ""; position: absolute; inset-inline: 0; bottom: 15px; height: 70px; opacity: 0.45;
+  background-image: radial-gradient(#f28c1e 1.2px, transparent 1.6px); background-size: 7px 7px;
+  mask-image: linear-gradient(to top, #000, rgb(0 0 0 / 0.5) 40%, transparent);
+}
+.ec-stripes::after {
+  content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 15px;
+  background: linear-gradient(180deg, #f9b233 0 33.3%, #f28c1e 33.3% 66.6%, #e8521c 66.6%);
+}
+/* Dashed gold line either side of a dark pill. */
+.ec-dash { display: flex; align-items: center; gap: 14px; }
+.ec-dash::before, .ec-dash::after { content: ""; flex: 1; border-top: 2px dashed rgb(237 168 0 / 0.7); }
+/* Light sweep across the dark problems card. */
+.ec-sweep { overflow: hidden; }
+.ec-sweep::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.09), transparent); transform: skewX(-12deg);
+  animation: ec-sweep 5s ease-in-out 1.5s infinite;
+}
+@keyframes ec-sweep { 0%, 60% { left: -60%; } 100% { left: 130%; } }
+@media (prefers-reduced-motion: reduce) {
+  .ec-hl, .ec-hero-dots, .ec-sweep::before { animation: none !important; }
+  .ec-hl { background-size: 100% 30%; }
+  .ec-hero-grid::after { display: none; }
+}
+
+/* Get help panel: warm gold wash with a dot pattern (its own background, not the page's). */
+.ec-cta {
+  background:
+    radial-gradient(circle, rgb(201 141 18 / 0.22) 1px, transparent 1.4px) 0 0 / 20px 20px,
+    radial-gradient(70% 90% at 50% 0%, rgb(249 178 51 / 0.28), transparent 70%),
+    linear-gradient(180deg, #fff7e6, #fffdf8);
+}
+
+/* Starting-page banner: warm cream with a gold glow at the top and soft rings, so it stands apart from the page. */
+.ec-hero-warm {
+  background:
+    radial-gradient(50% 60% at 50% 0%, rgb(249 178 51 / 0.30), transparent 70%),
+    radial-gradient(30% 40% at 12% 70%, rgb(242 140 30 / 0.10), transparent 70%),
+    radial-gradient(30% 40% at 88% 70%, rgb(249 178 51 / 0.14), transparent 70%),
+    linear-gradient(180deg, #fff6e2 0%, #fffcf5 60%, #fff 100%);
+}
+
+/* =====================================================================
+   Small interactions in every section (all switched off for reduced motion).
+   ===================================================================== */
+/* Numbered chips (starting page steps, result counts): lift, gold edge, number fills gold. */
+.ec-chip { transition: transform .3s cubic-bezier(.2,.8,.2,1), border-color .3s, box-shadow .3s; }
+.ec-chip > span:first-child { transition: background-color .3s, color .3s, transform .3s; }
+.ec-chip:hover { transform: translateY(-2px); border-color: var(--color-gold); box-shadow: 0 10px 20px -14px rgb(180 120 0 / .6); }
+.ec-chip:hover > span:first-child { background: var(--color-gold); color: var(--color-ink); transform: rotate(-10deg); }
+/* Badge: a light shine passes over it every few seconds. */
+.ec-badge { position: relative; overflow: hidden; }
+.ec-badge::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / .9) 50%, transparent 65%);
+  transform: translateX(-120%); animation: ec-badge-shine 4.5s ease-in-out 1.2s infinite;
+}
+@keyframes ec-badge-shine { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+/* Section label: its gold dot pings once when the section scrolls in, and again on hover. */
+.ec-reveal[data-in] .ec-eyebrow::before, .ec-eyebrow:hover::before { animation: ec-dot-ping 1.2s ease-out .3s; }
+@keyframes ec-dot-ping { from { box-shadow: 0 0 0 0 rgb(237 168 0 / .6); } to { box-shadow: 0 0 0 9px rgb(237 168 0 / 0); } }
+/* Score card: rises a little on hover. */
+.ec-card-hover { transition: transform .4s cubic-bezier(.2,.8,.2,1), box-shadow .4s; }
+.ec-card-hover:hover { transform: translateY(-6px); box-shadow: 0 40px 70px -30px rgb(80 55 10 / .45); }
+/* Dashed divider pill: nudges up on hover. */
+.ec-dash > span { transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+.ec-dash > span:hover { transform: translateY(-2px) scale(1.04); }
+/* Decorative rings: turn slowly, alternate rings the other way. */
+.ec-rings circle { transform-box: view-box; transform-origin: center; animation: ec-turn 70s linear infinite; }
+.ec-rings circle:nth-child(even) { animation-direction: reverse; animation-duration: 90s; }
+@keyframes ec-turn { to { transform: rotate(360deg); } }
+/* Problem rows: tint and slide on hover; the dot grows. */
+.ec-row { border-radius: 10px; transition: background-color .25s, padding .25s; }
+.ec-row > span:first-child { transition: transform .25s; }
+.ec-row:hover { background: rgb(249 178 51 / .1); padding-left: 8px; padding-right: 8px; }
+.ec-row:hover > span:first-child { transform: scale(1.6); }
+/* Icons and ticks inside lifting cards: a small tilt and pop. */
+.ec-icon, .ec-tick { transition: transform .35s cubic-bezier(.3,1.6,.5,1); }
+.ec-lift:hover .ec-icon, .ec-lift:hover .ec-tick, .group:hover .ec-icon { transform: rotate(-8deg) scale(1.1); }
+/* Scan box: warm glow while you type in it. */
+.ec-field { transition: box-shadow .3s, border-color .3s; }
+.ec-field:focus-within { border-color: rgb(237 168 0 / .7); box-shadow: 0 0 0 5px rgb(237 168 0 / .14), 0 30px 60px -30px rgb(80 55 10 / .4) !important; }
+@media (prefers-reduced-motion: reduce) {
+  .ec-badge::after, .ec-rings circle { animation: none; }
+  .ec-chip, .ec-chip > span:first-child, .ec-card-hover, .ec-dash > span, .ec-row, .ec-row > span:first-child, .ec-icon, .ec-tick { transition: none; }
+  .ec-eyebrow::before { animation: none !important; }
+  .ec-chip:hover, .ec-card-hover:hover, .ec-dash > span:hover, .ec-row:hover > span:first-child, .ec-chip:hover > span:first-child,
+  .ec-lift:hover .ec-icon, .ec-lift:hover .ec-tick, .group:hover .ec-icon { transform: none; }
+}
+@media print { .ec-badge::after { display: none; } }
+
+/* Reference section look: key words in brand gold (#eda800) and the warm beige section with faint dots. */
+.ec-gold { color: #eda800; }
+.ec-sec-light {
+  background: radial-gradient(circle, rgb(15 15 16 / 0.07) 1px, transparent 1.4px) 0 0 / 22px 22px, #f6f4ee;
+}
+
+/* Starting page: faint grid fading out at the bottom, warm glow behind the title, turning rings. */
+.ec-start {
+  background:
+    radial-gradient(45% 55% at 50% 38%, rgb(249 178 51 / 0.16), transparent 70%),
+    linear-gradient(rgb(15 15 16 / 0.045) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgb(15 15 16 / 0.045) 1px, transparent 1px) 0 0 / 44px 44px,
+    #fff;
+  mask-image: linear-gradient(#000 80%, transparent);
+}
+.ec-start-dot { animation: ec-turn 28s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ec-start-dot { animation: none; } }
+
+/* Scanning: a thin gold line sweeps down and up the screen (reference "scan-line"). */
+.ec-scan-line {
+  position: absolute; top: 0; left: 0; right: 0; height: 90px; margin-top: -45px;
+  background:
+    linear-gradient(90deg, transparent, rgb(237 168 0 / 0.55) 20%, rgb(237 168 0 / 0.55) 80%, transparent) center / 100% 1.5px no-repeat,
+    linear-gradient(transparent, rgb(237 168 0 / 0.07) 50%, transparent);
+  animation: ec-scan-sweep 3.6s ease-in-out infinite alternate;
+}
+@keyframes ec-scan-sweep { to { transform: translateY(100vh); } }
+@media (prefers-reduced-motion: reduce) { .ec-scan-line { animation: none; top: 50%; opacity: 0.5; } }

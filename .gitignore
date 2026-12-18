@@ -1,0 +1,70 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug and logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files: never commit keys. Only the example file (no real values) is shared.
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# scan results (local file store)
+/data/
+
+
+# Google service-account keys: never commit (anyone with the key can read clients' analytics)
+*service-account*.json
+*-sa-key*.json
+
+# private notes with passwords or keys: never commit
+/key
+
+# browser test output (Playwright)
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# editors and OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+
+# Claude Code: personal settings (shared settings.json may be committed)
+.claude/settings.local.json
+node_modules
