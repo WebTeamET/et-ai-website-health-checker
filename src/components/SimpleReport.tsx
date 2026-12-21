@@ -68,8 +68,10 @@ export function HealthRing({ value, tone }: { value: number; tone: keyof typeof 
   const c = 2 * Math.PI * r;
   const id = useId();
   const [from, to] = TONE_RING[tone];
+  // Fluid: shrinks with its card on narrow phones (was a fixed 124px that overflowed). The text is sized in
+  // container units (cqw) so "93/100" keeps the same proportion inside the ring at any size.
   return (
-    <div aria-hidden="true" className="relative mx-auto mt-3 size-[124px] sm:size-[140px]">
+    <div aria-hidden="true" className="@container relative mx-auto mt-3 aspect-square w-full max-w-[124px] sm:max-w-[140px]">
       <svg viewBox="0 0 100 100" className="size-full -rotate-90">
         {/* The drawing is turned a quarter, so this runs light at the start of the arc to full colour at its end. */}
         <defs>
@@ -83,8 +85,8 @@ export function HealthRing({ value, tone }: { value: number; tone: keyof typeof 
       </svg>
       {/* "79/100" on one line: big for two digits, a little smaller for 100 so it still fits inside the ring. */}
       <span className={`absolute inset-0 flex items-baseline justify-center leading-none ${value >= 100 ? "pt-[38%]" : "pt-[34%]"}`}>
-        <span className={`font-extrabold tracking-[-0.05em] tabular-nums ${value >= 100 ? "text-[30px] sm:text-[36px]" : "text-[38px] sm:text-[44px]"}`}>{value}</span>
-        <span className="ml-px text-[12px] font-bold text-gold-text sm:text-[14px]">/100</span>
+        <span className={`font-extrabold tracking-[-0.05em] tabular-nums ${value >= 100 ? "text-[25cqw]" : "text-[31cqw]"}`}>{value}</span>
+        <span className="ml-px text-[10cqw] font-bold text-gold-text">/100</span>
       </span>
     </div>
   );
@@ -180,7 +182,7 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
       </div>
 
       {/* 1 Summary: headline, then the two numbers clients ask about (score and time to fix), then the climb. */}
-      <section aria-labelledby="r-result-title" className="ec-rise ec-panel relative isolate overflow-hidden rounded-[28px] p-5 sm:p-8 lg:p-10">
+      <section aria-labelledby="r-result-title" className="ec-rise ec-panel relative isolate overflow-hidden rounded-[24px] p-4 min-[380px]:p-5 sm:rounded-[28px] sm:p-8 lg:p-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="ec-eyebrow">Website health report</p>
           <p className="font-mono text-xs text-muted">{date}</p>
@@ -212,7 +214,7 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
           {/* Score and time side by side. The time block is the one gold fill on the page. */}
           {/* Two equal columns, so the score and time cards are always the same width. */}
           <div className={`grid gap-3 ${problems.length > 0 ? "grid-cols-2 sm:w-[480px]" : "sm:w-[204px]"}`}>
-            <div className="ec-stat rounded-[22px] bg-white px-4 py-4 sm:px-6 sm:py-5">
+            <div className="ec-stat min-w-0 rounded-[22px] bg-white px-3 py-4 min-[380px]:px-4 sm:px-6 sm:py-5">
               <p className="font-mono text-[11px] tracking-[0.1em] text-muted uppercase">Health score</p>
               <HealthRing value={shownHealth} tone={band.tone} />
               <p className="sr-only">{health} out of 100</p>
@@ -221,7 +223,7 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
               </p>
             </div>
             {problems.length > 0 && (
-              <div className="ec-time relative flex flex-col overflow-hidden rounded-[22px] bg-gold/80 px-4 py-4 text-ink sm:px-6 sm:py-5">
+              <div className="ec-time relative flex min-w-0 flex-col overflow-hidden rounded-[22px] bg-gold/80 px-3 py-4 text-ink min-[380px]:px-4 sm:px-6 sm:py-5">
                 <p className="flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-[0.1em] uppercase">
                   <ClockIcon /> Time to fix
                 </p>
