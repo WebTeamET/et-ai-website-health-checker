@@ -28,9 +28,9 @@ export function SiteFacts({ scan }: { scan: Scan }) {
     { label: "Pages checked", value: String(scan.summary?.pagesScanned ?? 0), note: "In this scan" },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-2 @xl:grid-cols-4 print:gap-3">
       {facts.map((f) => (
-        <div key={f.label} className="rounded-xl border border-[#e4e6ea] bg-white p-3.5 print:p-2.5">
+        <div key={f.label} className="rounded-xl border border-[#e4e6ea] bg-white p-3.5 print:p-4">
           <dt className="text-xs text-muted">{f.label}</dt>
           <dd className="mt-0.5 text-lg leading-snug font-medium">{f.value}</dd>
           <dd className="text-xs text-muted">{f.note}</dd>
@@ -74,20 +74,20 @@ export function TechTable({ data, max }: { data?: PublicData; max?: number }) {
         <tbody>
           {rows.map((t) => (
             <tr key={t.name} className="border-t border-[#eceef1]">
-              <th scope="row" className="px-4 py-2.5 print:py-1.5 font-medium">
+              <th scope="row" className="px-4 py-2.5 print:py-2.5 font-medium">
                 {t.name}
                 {/* Narrow screens: no room for a fourth column. */}
                 <span className="mt-1 block @lg:hidden">
                   <StatusBadge status={t.status} />
                 </span>
               </th>
-              <td className="px-3 py-2.5 print:py-1.5 tabular-nums">{t.version ?? "—"}</td>
-              <td className="px-3 py-2.5 print:py-1.5 tabular-nums">
+              <td className="px-3 py-2.5 print:py-2.5 tabular-nums">{t.version ?? "—"}</td>
+              <td className="px-3 py-2.5 print:py-2.5 tabular-nums">
                 {t.better ? <strong className="font-semibold">{t.better}</strong> : t.status === "current" ? "Yours is fine" : "—"}
                 {/* A newer main version is optional: it usually needs testing first. */}
                 {t.newest && t.newest !== t.better && t.newest !== t.version && <span className="block text-xs text-muted print:ml-1.5 print:inline">Newest: {t.newest}</span>}
               </td>
-              <td className="hidden px-4 py-2.5 print:py-1.5 @lg:table-cell">
+              <td className="hidden px-4 py-2.5 print:py-2.5 @lg:table-cell">
                 <StatusBadge status={t.status} />
               </td>
             </tr>

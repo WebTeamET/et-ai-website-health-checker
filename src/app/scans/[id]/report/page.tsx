@@ -1,6 +1,6 @@
-// Short printable report: 4 pages at most, whatever the size of the scan.
-//   1 cover · 2 at a glance + site facts · 3 issues · 4 pages, warnings, contact
-// Every list is capped so a page never spills over. It lists issues only; how to
+// Short printable report, in the same warm cream / white / gold look as the on-screen report:
+//   1 cover · 2 at a glance · 3 issues · 4 page scores + warnings · 5 about the site + contact
+// Lists are capped to keep it short; text is never cut off, so a long list may run onto an extra page. It lists issues only; how to
 // fix them, and everything else, is in the on-screen report.
 import { Suspense } from "react";
 import Link from "next/link";
@@ -19,7 +19,8 @@ import { scoreBand } from "@/lib/scoring";
 import type { Domain, Impact, Scan } from "@/lib/types";
 import { LeadGatePage } from "@/components/LeadGate";
 import { SavePdfButton } from "@/components/SavePdf";
-import { ScoreRing } from "@/components/ScoreRing";
+import { HealthRing } from "@/components/SimpleReport";
+import { shortTime } from "@/lib/fix-climb";
 import { SiteFacts, TechTable } from "@/components/SiteInfo";
 import { overallHealth } from "@/components/HealthPanels";
 
@@ -36,7 +37,7 @@ export default function ReportPage({ params }: PageProps<"/scans/[id]/report">) 
 }
 
 // Most rows that still fit on one A4 page.
-const MAX_ISSUES = 10;
+const MAX_ISSUES = 8;
 const MAX_TECH = 5;
 const MAX_PAGES = 8;
 const MAX_WARNINGS = 6;
@@ -91,63 +92,85 @@ async function Report({ params }: { params: PageProps<"/scans/[id]/report">["par
         <div className="flex flex-wrap gap-3"><SavePdfButton scanId={id} className="btn-gold" /></div>
       </div>
 
-      {/* Cover: a full page in print */}
-      <header className="report-cover flex flex-col overflow-hidden rounded-[22px] bg-ink text-white print:h-[99.5vh] print:rounded-none">
-        <div className="flex items-center justify-between gap-4 px-8 py-6 print:px-14 print:pt-14">
-          <Image src="/brand/logo-dark.svg" alt="Encircle Technologies" width={120} height={58} className="brightness-0 invert" loading="eager" />
-          <p className="font-mono text-sm tracking-[0.14em] text-gold uppercase">Website health report</p>
+      {/* Cover: a full page in print. Same warm cream look as the on-screen report (no dark page). */}
+      <header className="report-cover ec-panel relative isolate flex flex-col overflow-hidden rounded-[28px] text-ink print:h-[99.5vh] print:rounded-none print:border-0">
+        {/* The home page's two thin gold rings and the gold dot on the outer one, behind the cover. */}
+        <div aria-hidden="true" className="pointer-events-none absolute top-[200px] -right-[90px] -z-10 size-[560px]">
+          <span className="absolute inset-0 rounded-full border border-gold/30" />
+          <span className="absolute inset-[80px] rounded-full border border-gold/35" />
+          {/* On the outer ring, upper left: 280 − 280·cos45° ≈ 82px from the box's top and left. */}
+          <span className="absolute top-[77px] left-[77px] size-2.5 rounded-full bg-gold shadow-[0_0_0_4px_rgb(237_168_0/0.18)]" />
         </div>
-        <div className="flex flex-1 flex-col justify-center gap-8 px-8 py-10 print:px-14">
+        <div className="flex items-center justify-between gap-4 px-8 py-6 print:px-14 print:pt-14">
+          <Image src="/brand/logo-dark.svg" alt="Encircle Technologies" width={120} height={58} loading="eager" />
+          <p className="ec-eyebrow">Website health report</p>
+        </div>
+        <div className="flex flex-1 flex-col justify-center gap-9 px-8 py-10 print:px-14">
           <div>
-            <span aria-hidden="true" className="block h-1.5 w-16 rounded-full bg-gold" />
-            <h1 className="mt-6 text-[clamp(2.2rem,1.4rem+3vw,3.6rem)] leading-[1.05] font-medium tracking-[-0.035em] break-words">{scan.site}</h1>
-            <p className="mt-4 text-lg text-white/75">
+            <h1 className="text-[clamp(2.2rem,1.4rem+3vw,3.4rem)] leading-[1.04] font-extrabold tracking-[-0.05em] wrap-anywhere">{scan.site}</h1>
+            <p className="mt-4 font-mono text-sm text-muted">
               {new Date(scan.finishedAt ?? scan.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} ·{" "}
               {plural(s.pagesScanned, "page")} checked on {scan.viewports.join(" and ")}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-8">
-            <div className="rounded-3xl bg-white p-5 text-ink">
-              <ScoreRing score={health} size={190} />
+          {/* Score ring and time to fix: the same two cards as the top of the on-screen report. */}
+          <div className="grid max-w-[460px] grid-cols-2 gap-3">
+            <div className="ec-stat rounded-[22px] bg-white px-5 py-5">
+              <p className="font-mono text-[11px] tracking-[0.1em] text-muted uppercase">Health score</p>
+              <HealthRing value={health} tone={scoreBand(health).tone} />
+              <p className="sr-only">{health} out of 100</p>
+              <p className="mt-2 text-center text-sm font-semibold" style={{ color: TONE_TEXT[scoreBand(health).tone] }}>
+                {scoreBand(health).label}
+              </p>
             </div>
-            <p className="max-w-xs flex-1 text-2xl leading-snug font-medium">
-              {all.length ? (
-                <>
-                  We found <span className="text-gold">{plural(all.length, "thing")} to fix</span>. This report shows what they are and why they matter.
-                </>
-              ) : (
-                <>No confirmed problems found. This report shows what we checked.</>
-              )}
-            </p>
+            <div className="ec-time flex flex-col rounded-[22px] bg-gold/80 px-5 py-5">
+              <p className="font-mono text-[11px] font-semibold tracking-[0.1em] uppercase">Time to fix</p>
+              <div className="flex flex-1 flex-col justify-center">
+                <p className="text-[56px] leading-none font-extrabold tracking-[-0.06em]">{all.length ? shortTime(roundHours(roadmap.hours[0])) : "0 h"}</p>
+                <p className="mt-3 text-sm font-medium">{all.length ? `${hoursLabel(roadmap.hours)} of work` : "Nothing to fix"}</p>
+              </div>
+            </div>
           </div>
+          <p className="max-w-[560px] text-[26px] leading-snug font-bold tracking-[-0.02em]">
+            {all.length ? (
+              <>
+                We found <span className="ec-hl">{plural(all.length, "thing")} to fix</span>. This report shows what they are and why they matter.
+              </>
+            ) : (
+              <>No confirmed problems found. This report shows what we checked.</>
+            )}
+          </p>
         </div>
-        <ul className="grid grid-cols-2 gap-px bg-white/10 sm:grid-cols-[repeat(auto-fit,minmax(0,1fr))] sm:grid-flow-col print:mx-9 print:mb-14">
+        {/* Area scores as white cards on the cream, coloured by band (the number is always shown). */}
+        <ul className="grid grid-cols-2 gap-3 px-8 pb-8 sm:grid-cols-[repeat(auto-fit,minmax(0,1fr))] sm:grid-flow-col print:px-14 print:pb-14">
           {areas.map(({ domain: d }) => (
-            <li key={d} className="bg-ink px-6 py-5 print:px-5">
-              <p className="text-sm text-white/65">{DOMAIN_LABELS[d]}</p>
-              <p className="text-3xl font-medium">{s.scores?.[d] ?? "—"}</p>
-              <p className="text-sm text-gold">{s.scores?.[d] !== undefined && scoreBand(s.scores[d]).label}</p>
+            <li key={d} className="ec-card rounded-[18px] bg-white px-4 py-4">
+              <p className="text-[13px] text-muted">{DOMAIN_LABELS[d]}</p>
+              <p className="mt-1 text-3xl font-extrabold tracking-[-0.04em]" style={{ color: s.scores?.[d] !== undefined ? TONE_TEXT[scoreBand(s.scores[d]).tone] : undefined }}>
+                {s.scores?.[d] ?? "—"}
+              </p>
+              <p className="text-[13px] font-semibold">{s.scores?.[d] !== undefined && scoreBand(s.scores[d]).label}</p>
             </li>
           ))}
-          <li className="bg-ink px-6 py-5 print:px-5">
-            <p className="text-sm text-white/65">Journey</p>
-            <p className="text-3xl font-medium">{s.byDomain?.journey ?? 0}</p>
-            <p className="text-sm text-gold">{(s.byDomain?.journey ?? 0) === 1 ? "concern" : "concerns"}</p>
+          <li className="ec-card rounded-[18px] bg-white px-4 py-4">
+            <p className="text-[13px] text-muted">Journey</p>
+            <p className="mt-1 text-3xl font-extrabold tracking-[-0.04em]">{s.byDomain?.journey ?? 0}</p>
+            <p className="text-[13px] font-semibold">{(s.byDomain?.journey ?? 0) === 1 ? "concern" : "concerns"}</p>
           </li>
         </ul>
       </header>
 
       <Section id="summary" n={1} title="At a glance">
-        <p className="text-[17px] print:text-[15px]">{summaryText(scan, health, all[0]?.issue)}</p>
-        <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <p className="text-[17px] leading-[1.65] print:text-[15px]">{summaryText(scan, health, all[0]?.issue)}</p>
+        <ul className="mt-7 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Stat value={errors.length} label={errors.length === 1 ? "Error" : "Errors"} hint="Confirmed, lower the score" tone={errors.length ? "red" : "green"} />
           <Stat value={issues.filter((i) => i.source === "warning").length} label="Warnings" hint="Worth improving" tone="amber" />
           <Stat value={issues.filter((i) => i.source === "needs-review").length} label="Check by hand" hint="A person decides" tone="light" />
-          <Stat value={all.length ? hoursLabel(roadmap.hours) : "0"} label="Time to fix" hint="Estimate, not a quote" tone="dark" />
+          <Stat value={all.length ? shortTime(roundHours(roadmap.hours[0])) : "0 h"} label="Time to fix" hint="Estimate, not a quote" tone="gold" />
         </ul>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 print:mt-3">
+        <div className="mt-6 grid gap-5 sm:grid-cols-2">
           <Chart title="Score by area" note="Out of 100. 90 or more is good.">
-            <ul className="space-y-3.5">
+            <ul className="space-y-4">
               {areas.map(({ domain: d }) => s.scores?.[d] !== undefined && <ScoreBar key={d} label={DOMAIN_LABELS[d]} score={s.scores[d]} />)}
             </ul>
           </Chart>
@@ -155,26 +178,21 @@ async function Report({ params }: { params: PageProps<"/scans/[id]/report">["par
             <SeverityBar issues={errors} />
           </Chart>
         </div>
-        <h3 className="mt-6 mb-2 text-lg font-medium print:mt-4">About this site</h3>
-        <SiteFacts scan={scan} />
-        <div className="mt-2">
-          <TechTable data={scan.publicData} max={MAX_TECH} />
-        </div>
       </Section>
 
       <Section id="issues" n={2} title="Issues we found" lead={scan.brief && GOALS[scan.brief.goal] ? "Your goal first." : "Most important first."}>
         {all.length === 0 ? (
           <Good>No confirmed problems found.</Good>
         ) : (
-          <ol className="overflow-hidden rounded-2xl border border-[#e4e6ea] bg-white">
+          <ol className="overflow-hidden rounded-[20px] border border-[#ebe6da] bg-white">
             {all.slice(0, MAX_ISSUES).map(({ issue }, i) => (
-              <li key={issue.id} className="flex gap-3.5 border-b border-[#eceef1] px-4 py-2.5 last:border-b-0 break-inside-avoid">
-                <span className="mt-0.5 grid size-7 flex-none place-items-center rounded-full bg-ink text-sm font-medium text-white">{i + 1}</span>
+              <li key={issue.id} className="flex gap-4 border-b border-[#f1ece1] px-5 py-3 last:border-b-0 break-inside-avoid">
+                <span className="mt-0.5 grid size-7 flex-none place-items-center rounded-full bg-[#f1e2b8] font-mono text-[13px] font-semibold text-ink">{i + 1}</span>
                 <div className="min-w-0 flex-1">
-                  <h3 className="line-clamp-1 text-[16px] leading-snug font-medium print:text-[15px]">{plainTitle(issue.ruleId, issue.title)}</h3>
-                  <p className="line-clamp-2 text-ink/75">{firstSentence(guidanceFor(issue.ruleId, issue.category).consequence)}</p>
+                  <h3 className="text-[16px] leading-snug font-semibold print:text-[15px]">{plainTitle(issue.ruleId, issue.title)}</h3>
+                  <p className="mt-1 text-ink/75">{firstSentence(guidanceFor(issue.ruleId, issue.category).consequence)}</p>
                 </div>
-                <div className="w-28 flex-none text-right text-xs text-muted">
+                <div className="w-28 flex-none space-y-0.5 text-right text-xs text-muted">
                   <span className={`inline-block rounded-full px-2.5 py-0.5 font-semibold capitalize ${SEVERITY[issue.impact]}`}>{issue.impact}</span>
                   <p className="mt-1">{DOMAIN_LABELS[issue.domain ?? "accessibility"]}</p>
                   <p>{plural(issue.pages.length, "page")}</p>
@@ -183,50 +201,63 @@ async function Report({ params }: { params: PageProps<"/scans/[id]/report">["par
             ))}
           </ol>
         )}
-        {all.length > MAX_ISSUES && <p className="mt-2 text-sm text-muted">+ {all.length - MAX_ISSUES} smaller ones in the online report.</p>}
+        {all.length > MAX_ISSUES && <p className="mt-3 text-sm text-muted">+ {all.length - MAX_ISSUES === 1 ? "1 smaller one" : `${all.length - MAX_ISSUES} smaller ones`} in the online report.</p>}
       </Section>
 
       <Section id="pages" n={3} title="Page scores and warnings">
         <Scorecard scan={scan} areas={areas.map((a) => a.domain)} />
-        {scan.pages.length > MAX_PAGES && <p className="mt-1 text-sm text-muted">+ {plural(scan.pages.length - MAX_PAGES, "more page")} in the online report.</p>}
+        {scan.pages.length > MAX_PAGES && <p className="mt-3 text-sm text-muted">+ {plural(scan.pages.length - MAX_PAGES, "more page")} in the online report.</p>}
         {warnings.length > 0 && (
           <>
-            <h3 className="mt-5 text-lg font-medium">Warnings</h3>
-            <p className="text-sm text-muted">Smaller things to improve. They don&apos;t lower the score.</p>
-            <ul className="mt-2 grid gap-x-6 text-sm sm:grid-cols-2">
+            <div className="mt-10 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+              <h3 className="text-lg font-extrabold tracking-[-0.02em]">Warnings</h3>
+              <p className="text-sm text-muted">Smaller things to improve. They don&apos;t lower the score.</p>
+            </div>
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
               {warnings.slice(0, MAX_WARNINGS).map((w) => (
-                <li key={w.id} className="flex justify-between gap-3 border-b border-[#eceef1] py-1.5">
-                  <span className="line-clamp-1">
-                    <span className="text-[#b45309]" aria-hidden="true">⚠ </span>
-                    {plainTitle(w.ruleId, w.title)}
+                <li key={w.id} className="flex items-start gap-3.5 rounded-2xl border border-[#ebe6da] bg-white px-4 py-3.5 break-inside-avoid">
+                  {/* Amber "!" badge: the shape and the word "Warnings" above carry the meaning, not colour alone. */}
+                  <span aria-hidden="true" className="mt-0.5 grid size-7 flex-none place-items-center rounded-full bg-[#fff1d6] text-[13px] font-bold text-[#8a5a00]">!</span>
+                  <span className="min-w-0">
+                    <span className="block text-[14px] leading-snug font-semibold">{plainTitle(w.ruleId, w.title)}</span>
+                    <span className="mt-1 block text-[12.5px] text-muted">Found on {plural(w.pages.length, "page")}</span>
                   </span>
-                  <span className="flex-none text-muted">{plural(w.pages.length, "page")}</span>
                 </li>
               ))}
             </ul>
-            {warnings.length > MAX_WARNINGS && <p className="mt-1 text-sm text-muted">+ {warnings.length - MAX_WARNINGS} more in the online report.</p>}
+            {warnings.length > MAX_WARNINGS && <p className="mt-3 text-sm text-muted">+ {warnings.length - MAX_WARNINGS} more in the online report.</p>}
           </>
         )}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-[18px] bg-ink px-6 py-5 text-white break-inside-avoid">
+      </Section>
+
+      {/* Last page: the site's facts and technology, then how to get help. */}
+      <Section id="site" n={4} title="About your site">
+        <SiteFacts scan={scan} />
+        <div className="mt-5">
+          <TechTable data={scan.publicData} max={MAX_TECH} />
+        </div>
+        <div className="ec-panel relative isolate mt-10 flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-[22px] px-7 py-7 break-inside-avoid">
           <div>
-            <h3 className="text-xl font-medium">Want Encircle to fix these?</h3>
-            <p className="text-white/80">We already have the details of every problem, so we can start quickly.</p>
+            <h3 className="text-xl font-extrabold tracking-[-0.03em]">
+              Want these issues <span className="ec-hl">fixed for you</span>?
+            </h3>
+            <p className="mt-1.5 text-muted">We already have the details of every problem, so we can start quickly.</p>
           </div>
           <Link href={`/scans/${id}/repair`} className="btn-gold no-print">
             Get a repair plan →
           </Link>
-          <a href={contact} className="hidden font-medium text-gold print:block">{contact.replace(/^https?:\/\//, "")}</a>
+          <a href={contact} className="hidden rounded-full bg-gold/80 px-5 py-2.5 font-semibold text-ink print:block">{contact.replace(/^https?:\/\//, "")}</a>
+          {/* Whoever gets this PDF (often another developer) finds the exact places online, where we ask who they are. */}
+          {process.env.APP_URL && (
+            <p className="hidden w-full text-sm print:block">
+              The exact places of each problem are online:{" "}
+              <a href={`${appUrl()}/?scan=${id}`} className="font-semibold underline underline-offset-2">
+                open the full report
+              </a>
+            </p>
+          )}
         </div>
-        {/* Whoever gets this PDF (often another developer) finds the exact places online, where we ask who they are. */}
-        {process.env.APP_URL && (
-          <p className="mt-3 hidden text-sm print:block">
-            The exact places of each problem are online:{" "}
-            <a href={`${appUrl()}/?scan=${id}`} className="font-medium break-all underline">
-              open the full report
-            </a>
-          </p>
-        )}
-        <footer className="mt-4 text-xs text-muted">
+        <footer className="mt-6 text-xs leading-relaxed text-muted">
           Automated testing finds only part of accessibility issues, so this can&apos;t confirm full WCAG 2.2 AA conformance. Security checks are passive, not a
           penetration test. Journey findings are observed usability concerns, not measured lost sales.
         </footer>
@@ -234,6 +265,11 @@ async function Report({ params }: { params: PageProps<"/scans/[id]/report">["par
     </article>
   );
 }
+
+/** Score colours for text (4.5:1 on white and cream), as in the on-screen report. */
+const TONE_TEXT = { good: "#15803d", fair: "#9a5b00", poor: "#b4380c" };
+/** Whole hours from 1 h up, so the big time reads "5 h" like the on-screen report. */
+const roundHours = (h: number) => (h >= 1 ? Math.round(h) : h);
 
 const firstSentence = (text: string) => text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text;
 
@@ -253,12 +289,12 @@ function summaryText(scan: Scan, health: number, first?: GroupedIssue): string {
 function Section({ id, n, title, lead, children }: { id: string; n: number; title: string; lead?: string; children: React.ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-6 print:break-before-page">
-      <div className="mb-5 flex items-center gap-4 rounded-[16px] bg-ink px-5 py-3.5 text-white break-after-avoid">
-        <p className="font-mono text-2xl leading-none text-gold">{String(n).padStart(2, "0")}</p>
-        <h2 id={`${id}-title`} className="text-2xl leading-tight font-medium tracking-[-0.02em]">
+      <div className="mb-7 flex flex-wrap items-end gap-x-4 gap-y-1 border-b border-[#ebe6da] pb-4 break-after-avoid">
+        <p className="font-mono text-[13px] font-semibold text-gold-text">{String(n).padStart(2, "0")} /</p>
+        <h2 id={`${id}-title`} className="text-[28px] leading-tight font-extrabold tracking-[-0.04em]">
           {title}
         </h2>
-        {lead && <p className="ml-auto text-sm text-white/75">{lead}</p>}
+        {lead && <p className="ml-auto text-sm text-muted">{lead}</p>}
       </div>
       {children}
     </section>
@@ -267,9 +303,9 @@ function Section({ id, n, title, lead, children }: { id: string; n: number; titl
 
 function Chart({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
   return (
-    <figure className="rounded-2xl border border-[#e4e6ea] bg-white p-5 break-inside-avoid">
-      <figcaption className="mb-4">
-        <span className="block font-medium">{title}</span>
+    <figure className="rounded-[20px] border border-[#ebe6da] bg-white p-6 break-inside-avoid">
+      <figcaption className="mb-5">
+        <span className="block font-semibold">{title}</span>
         <span className="text-sm text-muted">{note}</span>
       </figcaption>
       {children}
@@ -298,7 +334,7 @@ function ScoreBar({ label, score }: { label: string; score: number }) {
 
 const IMPACTS: { id: Impact; label: string; hint: string; color: string }[] = [
   { id: "critical", label: "Critical", hint: "Stops some visitors", color: "bg-[#9a1c1c]" },
-  { id: "serious", label: "Serious", hint: "Makes the site hard to use", color: "bg-[#d9590f]" },
+  { id: "serious", label: "Serious", hint: "Hard to use", color: "bg-[#d9590f]" },
   { id: "moderate", label: "Moderate", hint: "Causes some trouble", color: "bg-gold" },
   { id: "minor", label: "Minor", hint: "Small annoyance", color: "bg-[#9aa1ab]" },
 ];
@@ -312,7 +348,7 @@ function SeverityBar({ issues }: { issues: GroupedIssue[] }) {
       <div aria-hidden="true" className="flex h-5 gap-0.5 overflow-hidden rounded-md">
         {rows.map((r) => r.n > 0 && <div key={r.id} className={r.color} style={{ flexGrow: r.n, flexBasis: 0 }} />)}
       </div>
-      <ul className="mt-4 space-y-2 text-sm">
+      <ul className="mt-5 space-y-2.5 text-sm">
         {rows.map((r) => (
           <li key={r.id} className="flex items-center gap-2.5">
             <span aria-hidden="true" className={`size-3 flex-none rounded-sm ${r.color}`} />
@@ -330,29 +366,30 @@ const CELL = { good: "bg-[#e3f4ea] text-[#1f6b45]", fair: "bg-[#ffefc2] text-[#6
 
 /** Pages × areas, coloured by score. The number is always shown, so colour is never the only clue. */
 function Scorecard({ scan, areas }: { scan: Scan; areas: Domain[] }) {
+  const head = "px-2 pt-4 pb-3 align-bottom font-mono text-[10.5px] leading-tight font-medium tracking-[0.08em] text-muted uppercase";
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-separate border-spacing-0.5 text-left text-sm">
-        <thead>
+    <div className="overflow-hidden rounded-[20px] border border-[#ebe6da] bg-white break-inside-avoid">
+      <table className="w-full border-collapse text-left text-sm">
+        <thead className="border-b border-[#ebe6da] bg-[#fbf8f1]">
           <tr>
-            <th scope="col" className="pb-2 font-medium">Page</th>
+            <th scope="col" className={`${head} pl-5`}>Page</th>
             {areas.map((d) => (
-              <th key={d} scope="col" className="w-[15%] pb-2 text-center font-medium">
+              <th key={d} scope="col" className={`${head} w-[14%] text-center`}>
                 {DOMAIN_LABELS[d]}
               </th>
             ))}
-            <th scope="col" className="w-[11%] pb-2 text-center font-medium">Load</th>
+            <th scope="col" className={`${head} w-[10%] pr-5 text-right`}>Load</th>
           </tr>
         </thead>
         <tbody>
           {scan.pages.slice(0, MAX_PAGES).map((p) => (
-            <tr key={p.url} className="break-inside-avoid">
-              <th scope="row" className="py-1 pr-3 font-normal">
-                <span className="line-clamp-1 leading-snug font-medium break-all">{p.journey?.h1 || p.title}</span>
-                <span className="line-clamp-1 text-xs break-all text-muted">{pathOf(p.url)}</span>
+            <tr key={p.url} className="border-b border-[#f1ece1] break-inside-avoid last:border-b-0">
+              <th scope="row" className="py-3 pr-3 pl-5 align-middle font-normal">
+                {/* The page's address, in full (it wraps, never cut). */}
+                <span className="block leading-snug font-semibold wrap-anywhere">{pathOf(p.url) === "/" ? "Home page" : pathOf(p.url)}</span>
               </th>
               {p.error ? (
-                <td colSpan={areas.length + 1} className="rounded-lg bg-[#f6f7f9] px-3 text-[#9a1c1c]">
+                <td colSpan={areas.length + 1} className="py-3 pr-5 text-[#9a1c1c]">
                   Couldn&apos;t scan this page
                 </td>
               ) : (
@@ -360,22 +397,24 @@ function Scorecard({ scan, areas }: { scan: Scan; areas: Domain[] }) {
                   {areas.map((d) => {
                     const v = p.scores?.[d];
                     return (
-                      <td key={d} className={`rounded-lg text-center text-base font-medium ${v === undefined ? "bg-[#f6f7f9] text-muted" : CELL[scoreBand(v).tone]}`}>
-                        {v ?? "—"}
+                      <td key={d} className="px-1 py-3 text-center align-middle">
+                        <span className={`inline-block min-w-[46px] rounded-full px-2.5 py-1 text-[14px] font-semibold tabular-nums ${v === undefined ? "bg-[#f3f4f6] text-muted" : CELL[scoreBand(v).tone]}`}>
+                          {v ?? "—"}
+                        </span>
                       </td>
                     );
                   })}
-                  <td className="rounded-lg bg-[#f6f7f9] text-center">{p.loadMs ? `${(p.loadMs / 1000).toFixed(1)}s` : "—"}</td>
+                  <td className="py-3 pr-5 text-right align-middle font-mono text-[13px] text-muted tabular-nums">{p.loadMs ? `${(p.loadMs / 1000).toFixed(1)}s` : "—"}</td>
                 </>
               )}
             </tr>
           ))}
         </tbody>
       </table>
-      <ul className="mt-4 flex flex-wrap gap-4 text-sm text-muted">
+      <ul className="flex flex-wrap gap-x-6 gap-y-1 border-t border-[#ebe6da] bg-[#fbf8f1] px-5 py-3 text-[12.5px] text-muted">
         {(["good", "fair", "poor"] as const).map((t) => (
           <li key={t} className="flex items-center gap-2">
-            <span aria-hidden="true" className={`size-3.5 rounded ${CELL[t]}`} />
+            <span aria-hidden="true" className={`h-3 w-5 rounded-full ${CELL[t]}`} />
             {{ good: "Good (90–100)", fair: "Needs work (70–89)", poor: "Poor (below 70)" }[t]}
           </li>
         ))}
@@ -396,13 +435,20 @@ function Good({ children }: { children: React.ReactNode }) {
   return <p className="rounded-xl bg-[#f0faf4] p-5 text-[#1f6b45]">✓ {children}</p>;
 }
 
-function Stat({ value, label, hint, tone }: { value: number | string; label: string; hint: string; tone: "red" | "green" | "amber" | "dark" | "light" }) {
-  const cls = { red: "bg-[#9a1c1c] text-white", green: "bg-[#f0faf4] text-[#1f6b45]", amber: "bg-gold text-ink", dark: "bg-ink text-white", light: "border border-[#e4e6ea] bg-white" }[tone];
+/** Summary tiles in the on-screen report's colours: soft tints, gold for time, no dark fills. */
+function Stat({ value, label, hint, tone }: { value: number | string; label: string; hint: string; tone: "red" | "green" | "amber" | "gold" | "light" }) {
+  const cls = {
+    red: "border border-[#f6c9bb] bg-[#fde6df] text-[#8a2a0c]",
+    green: "border border-[#b5e6cb] bg-[#e3f6ea] text-[#116632]",
+    amber: "border border-[#ebe6da] bg-[#fff6dc] text-ink",
+    gold: "bg-gold/80 text-ink",
+    light: "border border-[#ebe6da] bg-white",
+  }[tone];
   return (
-    <li className={`rounded-2xl p-5 print:p-3.5 ${cls}`}>
-      <p className="text-4xl font-medium tracking-[-0.03em] whitespace-nowrap print:text-[30px]">{value}</p>
-      <p className="mt-1 font-medium">{label}</p>
-      <p className="text-sm opacity-80 print:text-xs">{hint}</p>
+    <li className={`rounded-[18px] p-5 print:px-4 print:py-4 ${cls}`}>
+      <p className="text-4xl font-extrabold tracking-[-0.04em] print:text-[30px]">{value}</p>
+      <p className="mt-2 font-semibold">{label}</p>
+      <p className="mt-0.5 text-sm opacity-80 print:text-xs">{hint}</p>
     </li>
   );
 }

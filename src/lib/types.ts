@@ -54,6 +54,15 @@ export interface PublicData {
     passesCoreWebVitals?: boolean;
     period?: string;
   };
+  /** Google PageSpeed Insights lab test (Lighthouse, simulated mid-range phone on a slow 4G link):
+   *  the same numbers people see on pagespeed.web.dev. Values in ms; CLS is unitless. */
+  lab?: {
+    status: "ok" | "no-key" | "quota" | "error";
+    /** Lighthouse performance score, 0–100. */
+    score?: number;
+    metrics?: Partial<Record<"lcp" | "fcp" | "tbt" | "cls" | "si", number>>;
+    lighthouseVersion?: string;
+  };
   /** Tranco top-1M rank (lower = more popular). null = not in the top million. */
   popularity?: { rank: number | null; date?: string; change30d?: number };
   domain?: { registered?: string; expires?: string };

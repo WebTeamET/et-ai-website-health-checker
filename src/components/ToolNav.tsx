@@ -16,7 +16,7 @@ export function ToolNav({ current }: { current?: "scan" | "scans" | "how" }) {
   const contact = process.env.NEXT_PUBLIC_REPAIR_URL || process.env.NEXT_PUBLIC_SITE_URL || "https://www.encircletechnologies.com";
   return (
     // White pill bar with a soft shadow and the orbit button, like the reference site's header.
-    <nav aria-label="Health check" className="no-print relative z-10 mx-auto flex max-w-[1152px] flex-wrap items-center justify-between gap-3 rounded-[32px] bg-white py-3 pr-3 pl-5 shadow-[0_10px_40px_-12px_rgb(15_15_16/0.18)] sm:rounded-full sm:pl-6">
+    <nav aria-label="Health check" className="no-print relative z-10 mx-auto flex max-w-[1292px] flex-wrap items-center justify-between gap-3 rounded-[32px] bg-white py-3 pr-3 pl-5 shadow-[0_10px_40px_-12px_rgb(15_15_16/0.18)] sm:rounded-full sm:pl-6">
       <Link href="/" className="flex items-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/logo-dark.svg" alt="Encircle Technologies: Website Health Check" width={104} height={50} className="h-11 w-auto" />

@@ -204,7 +204,7 @@ export function ElementReport({
 export function ElementDetail({ row, scanId, helpHref }: { row: ElementRow; scanId: string; helpHref: string }) {
   const tone = TONE[row.category];
   const look = ELEMENT_LOOK[tone];
-  // Same effort rule as the fix plan: a quick fix, or half a day once it's widespread.
+  // Same effort rule as the fix plan: a quick fix, or a short job once it is widespread.
   const hours = EFFORT_INFO[row.count > 20 ? "M" : "S"].hours;
   return (
     <div className="space-y-5">

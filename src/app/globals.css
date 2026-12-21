@@ -92,7 +92,7 @@
 }
 
 @utility btn {
-  @apply inline-flex h-11 items-center justify-center gap-2 rounded-[10px] px-5 text-[15px] font-medium whitespace-nowrap transition-[background-color,box-shadow,transform] duration-300 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60;
+  @apply inline-flex h-11 items-center justify-center gap-2 rounded-[10px] px-5 text-[15px] leading-none font-medium whitespace-nowrap transition-[background-color,box-shadow,transform] duration-300 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60;
 }
 /* Full-width page frame, shared by every page of the tool */
 @utility page-wide {
@@ -148,7 +148,8 @@
 /* Printed report: keep colours (browsers drop backgrounds by default), full-bleed cover, page numbers. */
 @page {
   size: A4;
-  margin: 13mm 12mm 15mm;
+  /* Generous edges so the PDF breathes (was 13mm 12mm 15mm). */
+  margin: 16mm 16mm 18mm;
   @bottom-left { content: "Website health report by Encircle Technologies · encircletechnologies.com"; font: 8pt sans-serif; color: #5f6670; }
   @bottom-right { content: counter(page); font: 8pt sans-serif; color: #5f6670; }
 }
@@ -361,8 +362,10 @@ select {
    ===================================================================== */
 /* Section label as on the reference: white pill, beige border, grey caps, small gold dot. */
 @utility ec-eyebrow {
-  @apply inline-flex items-center gap-2 rounded-full border border-[#e6e0d2] bg-white py-1.5 pr-3 pl-2.5 text-[11.5px] leading-none font-semibold tracking-[0.1em] text-muted uppercase;
-  &::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--color-gold); }
+  @apply inline-flex items-center gap-2 rounded-full border border-[#e6e0d2] bg-white pt-[6.6px] pb-[5.4px] pr-3 pl-2.5 text-[11.5px] leading-none font-semibold tracking-[0.1em] text-muted uppercase;
+  /* Capitals sit ~0.6px high in a 1em line box: uneven padding puts them in the middle (measured). */
+  /* The padding above moves the dot down too: lift it back so it stays in the middle of the pill. */
+  &::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--color-gold); translate: 0 -0.6px; }
 }
 @utility ec-h2 { @apply text-[clamp(2rem,1.5rem+1.5vw,2.625rem)] leading-[1.04] font-extrabold tracking-[-0.04em] text-ink; }
 @utility ec-sub { @apply max-w-[720px] text-[16.5px] leading-[1.6] text-muted; }
@@ -518,3 +521,81 @@ select {
 }
 @keyframes ec-scan-sweep { to { transform: translateY(100vh); } }
 @media (prefers-reduced-motion: reduce) { .ec-scan-line { animation: none; top: 50%; opacity: 0.5; } }
+
+/* =====================================================================
+   Home result screen (SimpleReport), matched to encircle-ai.vercel.app:
+   warm ink/muted/line tokens (scoped here, the rest of the app is unchanged),
+   cream panels holding white cards, numbered ledger, step line, list rows.
+   ===================================================================== */
+.ec-report {
+  --color-ink: #1f1d26;
+  --color-muted: #5d5a6b;
+  --color-line: #e7e3da;
+  color: var(--color-ink);
+}
+/* Cream panel: the reference's warm section, a gold glow top right and faint dots fading in from the right. */
+.ec-panel {
+  border: 1px solid #ece4d2;
+  background:
+    radial-gradient(55% 70% at 95% 0%, rgb(249 178 51 / 0.20), transparent 70%),
+    radial-gradient(40% 60% at 0% 100%, rgb(242 140 30 / 0.07), transparent 70%),
+    linear-gradient(180deg, #f8f4ea, #f5f2ea);
+}
+.ec-panel::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(circle, rgb(201 141 18 / 0.22) 1px, transparent 1.3px) 0 0 / 18px 18px;
+  mask-image: linear-gradient(to left, #000, transparent 55%);
+}
+/* Category ledger rows: tint on hover; the weakest row gets the reference's gold left edge. */
+.ec-ledger { transition: background-color .25s; }
+.ec-ledger:hover { background: #fffaf0; }
+.ec-ledger:hover .ec-arrow { transform: translateX(4px); }
+.ec-ledger.is-first { background: linear-gradient(90deg, #fff6dc, #fffdf8 70%); }
+.ec-ledger.is-first::before {
+  content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--color-gold);
+}
+/* Action plan: a thin gold line joining the numbered steps. */
+.ec-steps::before {
+  content: ""; position: absolute; left: 19.5px; top: 20px; bottom: 20px; width: 1px;
+  background: linear-gradient(var(--color-gold), rgb(237 168 0 / 0.15));
+}
+/* Category list: open row gets a cream tint and a gold edge. */
+.ec-cat { transition: background-color .25s; }
+.ec-cat:hover { background: #fffdf8; }
+.ec-cat.is-open { background: #fffaf0; }
+.ec-cat.is-open::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--color-gold); }
+@media (prefers-reduced-motion: reduce) {
+  .ec-ledger, .ec-cat { transition: none; }
+  .ec-ledger:hover .ec-arrow { transform: none; }
+}
+
+/* Time-to-fix pieces on the result screen. */
+.ec-card, .ec-stat { box-shadow: 0 1px 2px rgb(60 40 0 / 0.05), 0 20px 40px -28px rgb(60 40 0 / 0.35); }
+/* Gold time block: a soft shine passes over it once the page settles. */
+.ec-time { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 22px 40px -24px rgb(180 120 0 / 0.4); }
+.ec-time::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.45) 50%, transparent 65%);
+  transform: translateX(-120%); animation: ec-badge-shine 6s ease-in-out 1.6s infinite;
+}
+/* Score climb: the line draws itself, then the step dots pop in. */
+.ec-climb-svg { animation: ec-wipe 1.6s cubic-bezier(0.65, 0, 0.25, 1) 0.3s both; }
+@keyframes ec-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.ec-climb-dot { animation: ec-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+@keyframes ec-pop { from { transform: translate(-50%, -50%) scale(0); } }
+/* Lanes: the lane edge warms when you hover any card in it. */
+.ec-lane { transition: border-color .3s, background-color .3s; }
+.ec-lane:hover { border-color: rgb(237 168 0 / 0.45); background-color: #fdf8ec; }
+@media (prefers-reduced-motion: reduce) {
+  .ec-time::after { animation: none; display: none; }
+  .ec-climb-svg { animation: none; }
+  .ec-climb-dot { animation: none; }
+  .ec-lane { transition: none; }
+}
+@media print {
+  .ec-climb-svg { animation: none; }
+  .ec-time::after { display: none; }
+}
+/* Technology rows that need an upgrade: gold edge, like the open category row. */
+.ec-tech-alert { background: linear-gradient(90deg, #fffaf0, #fff 60%); }
+.ec-tech-alert::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: var(--color-gold); }

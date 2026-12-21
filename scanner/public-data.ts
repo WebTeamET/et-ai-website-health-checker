@@ -2,6 +2,8 @@
 // Nothing here needs the site owner's login, a CSV or a plugin:
 //   • Real-visitor speed  – Google Chrome UX Report (CrUX), 28-day field data.
 //                           Needs a free GOOGLE_API_KEY; falls back to keyless PageSpeed.
+//   • PageSpeed lab test  – Google PageSpeed Insights' Lighthouse run (mobile), same as pagespeed.web.dev.
+//                           Keyless requests share a small global daily quota, so set GOOGLE_API_KEY.
 //   • Popularity          – Tranco top-1M ranking (research list built from several traffic sources).
 //   • Domain age          – RDAP (the public successor to WHOIS).
 //   • Site size           – the site's own robots.txt and sitemap.xml.
@@ -101,12 +103,18 @@ async function cruxApi(url: string): Promise<PublicData["realSpeed"]> {
   return { status: "no-data" };
 }
 
-async function pageSpeed(url: string): Promise<PublicData["realSpeed"]> {
+type Psi = { status: number; body: any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/** One PageSpeed Insights run (mobile, performance only). Takes 15–40 s: Google runs Lighthouse live. */
+async function runPsi(url: string): Promise<Psi> {
   const key = API_KEY ? `&key=${API_KEY}` : "";
-  const r = await json(
-    `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(url)}&strategy=mobile&category=performance${key}`,
-    { signal: AbortSignal.timeout(60_000) },
-  ).catch(() => ({ status: 0, body: null }));
+  return json(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(url)}&strategy=mobile&category=performance${key}`, {
+    signal: AbortSignal.timeout(90_000),
+  }).catch(() => ({ status: 0, body: null }));
+}
+
+/** Real-visitor data from a PageSpeed answer (used when there's no key for the CrUX API). */
+function fieldFromPsi(r: Psi): PublicData["realSpeed"] {
   if (r.status === 429) return { status: API_KEY ? "quota" : "no-key" };
   if (r.status !== 200) return { status: "error" };
   const le = r.body.loadingExperience?.metrics ? r.body.loadingExperience : r.body.originLoadingExperience;
@@ -134,12 +142,39 @@ async function pageSpeed(url: string): Promise<PublicData["realSpeed"]> {
   };
 }
 
-async function realSpeed(url: string): Promise<PublicData["realSpeed"]> {
+/** Google's Lighthouse lab result from the same PageSpeed answer: score and the five lab metrics. */
+function labFromPsi(r: Psi): PublicData["lab"] {
+  if (r.status === 429) return { status: API_KEY ? "quota" : "no-key" };
+  const lh = r.status === 200 ? r.body?.lighthouseResult : null;
+  if (!lh?.audits) return { status: "error" };
+  const num = (id: string): number | undefined => {
+    const v = lh.audits[id]?.numericValue;
+    return typeof v === "number" ? v : undefined;
+  };
+  const score = lh.categories?.performance?.score;
+  return {
+    status: "ok",
+    score: typeof score === "number" ? Math.round(score * 100) : undefined,
+    metrics: {
+      lcp: num("largest-contentful-paint"),
+      fcp: num("first-contentful-paint"),
+      tbt: num("total-blocking-time"),
+      cls: num("cumulative-layout-shift"),
+      si: num("speed-index"),
+    },
+    lighthouseVersion: lh.lighthouseVersion,
+  };
+}
+
+/** Field data (CrUX API with a key, else PageSpeed) and Google's lab test, from as few calls as possible. */
+async function speedData(url: string): Promise<Pick<PublicData, "realSpeed" | "lab">> {
   try {
-    // The CrUX API is fast (≈200 ms) but needs a key; keyless PageSpeed shares a global quota.
-    return API_KEY ? await cruxApi(url) : await pageSpeed(url);
+    const [psi, crux] = await Promise.all([runPsi(url), API_KEY ? cruxApi(url).catch(() => undefined) : undefined]);
+    // The CrUX API is the better field source; PageSpeed's own field block is the fallback.
+    const realSpeed = crux && crux.status !== "error" ? crux : fieldFromPsi(psi);
+    return { realSpeed, lab: labFromPsi(psi) };
   } catch {
-    return { status: "error" };
+    return { realSpeed: { status: "error" }, lab: { status: "error" } };
   }
 }
 
@@ -223,10 +258,10 @@ async function siteMapInfo(url: string): Promise<Pick<PublicData, "robots" | "si
 /** All public lookups in parallel; each one fails quietly so the scan never breaks. */
 export async function gatherPublicData(url: string): Promise<PublicData> {
   const [speed, pop, domain, sm] = await Promise.all([
-    realSpeed(url),
+    speedData(url),
     popularity(url),
     domainInfo(url),
     siteMapInfo(url).catch(() => ({})),
   ]);
-  return { fetchedAt: new Date().toISOString(), realSpeed: speed, popularity: pop, domain, ...sm };
+  return { fetchedAt: new Date().toISOString(), ...speed, popularity: pop, domain, ...sm };
 }

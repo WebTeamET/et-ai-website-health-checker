@@ -10,12 +10,14 @@ import { normalisePath, trafficFor } from "./imports";
 
 export type Effort = "S" | "M" | "L";
 
-// Our team fixes with AI-assisted tooling (Claude), so these are well below classic hand-coding
-// estimates. Still rough: the repair plan and emails say they are estimates, not quotes.
+// AI-speed estimates: Claude makes the change and a person on our team reviews, tests and
+// deploys it. The low end is the figure shown everywhere (one number, no ranges); it includes
+// that review, so it is well below hand-coding times. Still estimates: the repair plan and
+// emails say so, and they are not quotes.
 export const EFFORT_INFO: Record<Effort, { label: string; hours: [number, number] }> = {
-  S: { label: "Quick fix (under 30 minutes)", hours: [0.25, 0.5] },
-  M: { label: "1–2 hours", hours: [1, 2] },
-  L: { label: "Half a day to a day", hours: [4, 8] },
+  S: { label: "Quick fix (about 10 minutes)", hours: [0.15, 0.25] },
+  M: { label: "About 30 minutes", hours: [0.5, 1] },
+  L: { label: "About 2 hours", hours: [2, 4] },
 };
 
 const EFFORT_BY_RULE: Record<string, Effort> = {
@@ -106,10 +108,14 @@ const WORKDAY_HOURS = 9;
 
 /**
  * One approximate time, from the low end of the estimate (no "5–6 days" ranges):
- * "approx. 30 minutes", "approx. 4 hours". Shown in hours up to two working days (18 hours), then days.
+ * "approx. 20 minutes", "approx. 4 hours". Minutes under an hour (in 5s, at least 10),
+ * hours up to two working days (18 hours), then days.
  */
 export function timeLabel([lo]: [number, number]): string {
-  if (lo <= 0.5) return "approx. 30 minutes";
+  if (lo < 1) {
+    const m = Math.max(10, Math.round((lo * 60) / 5) * 5);
+    return m >= 60 ? "approx. 1 hour" : `approx. ${m} minutes`;
+  }
   if (lo < 2 * WORKDAY_HOURS) {
     const h = Math.max(1, Math.round(lo));
     return `approx. ${h} hour${h === 1 ? "" : "s"}`;
