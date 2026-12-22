@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { answerLabel, answeredQuestions, leadHeat, nextStep, type Heat } from "@/lib/lead-questions";
 import { OrbitButton } from "./ResultLook";
+import { ToolNav } from "./ToolNav";
 import { interestedIn } from "@/lib/interest";
 import { scoreBand } from "@/lib/scoring";
 import { LEAD_STATUSES, type Lead, type LeadStatus } from "@/lib/types";
@@ -35,18 +36,25 @@ const SMALL = "min-h-11! px-5! py-2.5! text-[15px]!";
 const SITE_COLS = "@4xl:grid @4xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.4fr)_120px_190px] @4xl:items-start @4xl:gap-4";
 const CONTROL = "mt-1 block h-10 w-full rounded-[10px] border border-[#b8bec8] bg-white px-2.5 text-sm font-medium @3xl:mt-0";
 
-/** Signed-out screens: centred on the grid background, with only the logo (no site header). */
+/** Signed-out screens: the site header, then a box centred on the grid background. */
 export function AdminScreen({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative isolate flex min-h-svh flex-col items-center justify-center overflow-hidden bg-white px-4 py-10">
+    <div className="page-wide relative isolate flex min-h-svh flex-col overflow-hidden bg-white">
       <div aria-hidden="true" className="ec-backdrop absolute inset-0 -z-10" />
       <div aria-hidden="true" className="absolute top-[8%] left-1/2 -z-10 h-[460px] w-[900px] -translate-x-1/2 bg-[radial-gradient(closest-side,rgb(246_196_69/0.24),transparent)]" />
-      <Link href="/" className="rounded-full bg-white px-5 py-2 shadow-[0_10px_30px_-12px_rgb(15_15_16/0.2)]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/logo-dark.svg" alt="Encircle Technologies: Website Health Check" width={104} height={50} className="h-10 w-auto" />
-      </Link>
-      <p className="ec-eyebrow mt-5">Lead admin</p>
-      <div className="mt-5 w-full max-w-[334px] rounded-[20px] border border-[#ebe6da] bg-[#fdfaf3] px-6 py-10 shadow-[0_24px_50px_-28px_rgb(60_40_0/0.35)]">{children}</div>
+      {/* Wrapped: placed directly in the column, the header would shrink to fit its contents. */}
+      <div>
+        <ToolNav />
+      </div>
+      <div className="flex flex-1 flex-col items-center justify-center py-10">
+        {/* The ring sits to the left of the name, so the image is nudged left to centre the word over the box. */}
+        <Link href="/">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-dark.svg" alt="Encircle Technologies: Website Health Check" width={160} height={77} className="h-20 w-auto -translate-x-[11%]" />
+        </Link>
+        <p className="ec-eyebrow mt-5">Lead admin</p>
+        <div className="mt-5 w-full max-w-[334px] rounded-[20px] border border-[#ebe6da] bg-[#fdfaf3] px-6 py-10 shadow-[0_24px_50px_-28px_rgb(60_40_0/0.35)]">{children}</div>
+      </div>
     </div>
   );
 }
@@ -58,7 +66,7 @@ export function AdminLogin() {
   const [error, setError] = useState("");
   return (
     <form
-      className="space-y-4"
+      className="space-y-4 text-center"
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -72,7 +80,7 @@ export function AdminLogin() {
       <h1 className="sr-only">Encircle team sign-in</h1>
       <label className="block">
         <span className="text-sm font-medium">Password</span>
-        <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="field mt-1 h-11 w-full" />
+        <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="field mt-1 h-11 w-full text-center" />
       </label>
       {error && (
         <p role="alert" className="text-sm font-medium text-[#9a1c1c]">
