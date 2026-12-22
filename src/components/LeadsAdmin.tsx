@@ -116,12 +116,8 @@ export function LeadsList({ emailedTo, leads, activity, months, sites, sitesTota
   ] as const;
 
   return (
-    <div className="mx-auto grid max-w-[1280px] items-start gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-      <aside className="flex rounded-[20px] border border-[#ebe6da] bg-white flex-col gap-4 p-5 lg:sticky lg:top-6 lg:min-h-[calc(100vh-3rem)]">
-        <Link href="/">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-dark.svg" alt="Encircle Technologies: Website Health Check" width={104} height={50} className="h-11 w-auto" />
-        </Link>
+    <div className="mx-auto mt-8 grid max-w-[1292px] items-start gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <aside className="flex rounded-[20px] border border-[#ebe6da] bg-white flex-col gap-4 p-5 lg:sticky lg:top-6">
         <nav aria-label="Leads views">
           <ul className="flex flex-wrap gap-1 lg:flex-col">
             {views.map(([id, text, n]) => (
@@ -139,7 +135,7 @@ export function LeadsList({ emailedTo, leads, activity, months, sites, sitesTota
             ))}
           </ul>
         </nav>
-        <div className="flex flex-wrap gap-2 lg:mt-auto lg:flex-col">
+        <div className="flex flex-wrap gap-2 lg:flex-col">
           <Link href="/" className="btn-gold">
             Check a website
           </Link>
