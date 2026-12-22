@@ -7,12 +7,16 @@ const EMBED_ORIGINS =
 const nextConfig: NextConfig = {
   // Saved scans and leads must never be packed into a deployment.
   outputFileTracingExcludes: { "/**": ["./data/**"] },
+  // axe-core copies its own source code into the scanned page, so the build must
+  // not bundle or minify it (that caused "ReferenceError: b is not defined").
+  serverExternalPackages: ["axe-core", "@axe-core/playwright"],
   // Files the browser and the checks read at run time, which Next can't detect by itself.
   outputFileTracingIncludes: {
     "/api/**": [
       "./node_modules/@sparticuz/chromium/bin/**",
       "./node_modules/playwright-core/**",
-      "./node_modules/axe-core/axe*.js",
+      "./node_modules/axe-core/**",
+      "./node_modules/@axe-core/playwright/**",
     ],
   },
   async headers() {
