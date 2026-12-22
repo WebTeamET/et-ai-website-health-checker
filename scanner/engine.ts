@@ -271,6 +271,8 @@ async function runScanInner(scan: Scan, started: number, deadline: number) {
       results[index] = page;
       return links;
     } catch (err) {
+      // Visitors see a short message; keep the real cause in the server log.
+      console.error(`[worker] Could not scan ${url}`, err);
       results[index] = { url, title: url, score: 0, issues: [], viewports: scan.viewports, error: friendlyError(err) };
       return [];
     }
