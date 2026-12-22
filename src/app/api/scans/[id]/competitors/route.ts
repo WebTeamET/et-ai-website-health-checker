@@ -4,6 +4,9 @@ import { createScan, getScan, listScans, saveScan, upsertSite, getSite } from "@
 import { assertSafeUrl, UnsafeUrlError } from "@/lib/url-safety";
 import { scanLimited } from "@/lib/rate-limit";
 import { currentOwner, isOwner } from "@/lib/owner";
+import { runScansInBackground } from "@/lib/run-scans";
+
+export const maxDuration = 300; // scans run after the response
 
 const MAX_COMPETITORS = 2;
 
@@ -85,6 +88,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/scans/[id]/comp
       competitors: [...new Set([...(site?.competitors ?? []), ...urls.map((u) => u.toString())])].slice(0, MAX_COMPETITORS),
       owner: owner!,
     });
+    runScansInBackground();
     return Response.json({ added: urls.length }, { status: 201 });
   } catch (err) {
     if (err instanceof UnsafeUrlError) return Response.json({ error: err.message }, { status: 400 });

@@ -32,6 +32,7 @@ const outboxDir = () => path.join(process.env.DATA_DIR ?? path.join(process.cwd(
 
 export async function sendEmail(email: Email): Promise<{ sent: boolean }> {
   if (!emailConfigured()) {
+    if (process.env.VERCEL) return { sent: false }; // files can't be written there
     const dir = outboxDir();
     await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(path.join(dir, `${Date.now()}-${randomUUID().slice(0, 8)}.json`), JSON.stringify(email, null, 2));

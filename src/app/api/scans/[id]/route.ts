@@ -1,6 +1,9 @@
 import { NextRequest } from "next/server";
 import { getScan } from "@/lib/store";
 import { lockedResponse, scanForVisitor } from "@/lib/access";
+import { runScansInBackground } from "@/lib/run-scans";
+
+export const maxDuration = 300; // scans run after the response
 
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/scans/[id]">) {
   const { id } = await ctx.params;
@@ -20,5 +23,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/scans/[id]">
       },
     });
   }
+  // The page polls this while waiting: restarts a scan that is still queued or was cut off.
+  if (scan.status === "queued" || scan.status === "running") runScansInBackground();
   return Response.json(visible, { headers: { "Cache-Control": "no-store" } });
 }

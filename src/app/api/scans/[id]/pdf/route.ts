@@ -8,6 +8,8 @@ import { launchBrowser } from "@/lib/browser";
 import { currentOwner, OWNER_COOKIE } from "@/lib/owner";
 import { clientIp, rateLimited } from "@/lib/rate-limit";
 
+export const maxDuration = 60;
+
 const MAX_AT_ONCE = 2; // each PDF starts a browser, which needs a lot of memory
 let busy = 0;
 
@@ -28,7 +30,10 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/scans/[id]/p
       // could point the browser somewhere else. Their cookie opens the report for them.
       const cookie = [OWNER_COOKIE, ADMIN_COOKIE].flatMap((n) => (req.cookies.get(n) ? [`${n}=${req.cookies.get(n)!.value}`] : [])).join("; ");
       const page = await browser.newPage({ extraHTTPHeaders: cookie ? { cookie } : {} });
-      await page.goto(`http://localhost:${process.env.PORT || 3000}/scans/${scan.id}/report`, { timeout: 30_000 });
+      // On Vercel there is no localhost server; these addresses are set by Vercel itself.
+      const host = process.env.VERCEL_ENV === "production" ? process.env.VERCEL_PROJECT_PRODUCTION_URL : process.env.VERCEL_URL;
+      const self = process.env.VERCEL ? `https://${host}` : `http://localhost:${process.env.PORT || 3000}`;
+      await page.goto(`${self}/scans/${scan.id}/report`, { timeout: 30_000 });
       await page.locator("article").waitFor({ state: "visible", timeout: 15_000 }); // the report streams in after the page
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       file = new Uint8Array(await page.pdf({ preferCSSPageSize: true, printBackground: true, tagged: true }));

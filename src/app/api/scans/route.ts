@@ -9,6 +9,9 @@ import { readContact, saveContact } from "@/lib/contact";
 import { detailsPending, gateOn } from "@/lib/access";
 import { clientIp, scanLimited } from "@/lib/rate-limit";
 import type { ScanMode, Viewport } from "@/lib/types";
+import { runScansInBackground } from "@/lib/run-scans";
+
+export const maxDuration = 300; // scans run after the response
 
 const MAX_SITE_PAGES = 10;
 
@@ -85,6 +88,7 @@ export async function POST(req: NextRequest) {
       owner,
     });
     if (contact) await saveContact(owner, scan, contact, clientIp(req.headers));
+    runScansInBackground();
     return Response.json({ id: scan.id }, { status: 201 });
   } catch (err) {
     if (err instanceof UnsafeUrlError) return Response.json({ error: err.message }, { status: 400 });

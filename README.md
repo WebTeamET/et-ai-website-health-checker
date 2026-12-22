@@ -39,6 +39,10 @@ npm run dev                       # web app on :3000 + scanner worker
 
 To scan a local site (e.g. `http://localhost:5500`), start with `ALLOW_PRIVATE_HOSTS=true npm run dev`. Never set this in production.
 
+## Vercel (no separate worker)
+
+On Vercel the web app runs the scans itself, after it has sent its response (`src/lib/run-scans.ts`). Set `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `APP_URL` and `CRON_SECRET` (for the daily job in `vercel.json`). A scan has about 3 minutes to open pages; a large site gets a report of the pages read by then.
+
 ## How it fits together
 
 ```

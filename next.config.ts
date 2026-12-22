@@ -7,6 +7,14 @@ const EMBED_ORIGINS =
 const nextConfig: NextConfig = {
   // Saved scans and leads must never be packed into a deployment.
   outputFileTracingExcludes: { "/**": ["./data/**"] },
+  // Files the browser and the checks read at run time, which Next can't detect by itself.
+  outputFileTracingIncludes: {
+    "/api/**": [
+      "./node_modules/@sparticuz/chromium/bin/**",
+      "./node_modules/playwright-core/**",
+      "./node_modules/axe-core/axe*.js",
+    ],
+  },
   async headers() {
     return [
       {
