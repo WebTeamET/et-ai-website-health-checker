@@ -2,9 +2,9 @@
 
 // Private list of leads: who they are, what they said, and how far we got with them.
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { answerLabel, answeredQuestions, leadHeat, nextStep, type Heat } from "@/lib/lead-questions";
+import { OrbitButton } from "./ResultLook";
 import { interestedIn } from "@/lib/interest";
 import { scoreBand } from "@/lib/scoring";
 import { LEAD_STATUSES, type Lead, type LeadStatus } from "@/lib/types";
@@ -28,6 +28,8 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "n
 // Same surfaces as the main report: white panel with a warm border, cream table header.
 const PANEL = "rounded-[28px] border border-[#ebe6da] bg-white";
 const TABLE_HEAD = "hidden border-b border-[#ebe6da] bg-[#fffaf0] px-5 py-3 text-xs font-semibold tracking-wide text-gold-text uppercase";
+// The theme's orbit button, a little smaller so it fits in rows and boxes.
+const SMALL = "min-h-11! px-5! py-2.5! text-[15px]!";
 // One row per website on wide screens; the same cells stack on narrow ones.
 const SITE_COLS = "@4xl:grid @4xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.4fr)_120px_190px] @4xl:items-start @4xl:gap-4";
 const CONTROL = "mt-1 block h-10 w-full rounded-[10px] border border-[#b8bec8] bg-white px-2.5 text-sm font-medium @3xl:mt-0";
@@ -60,9 +62,9 @@ export function AdminLogin() {
           {error}
         </p>
       )}
-      <button type="submit" disabled={busy || !password} className="btn-gold">
+      <OrbitButton gold type="submit" disabled={busy || !password}>
         {busy ? "Checking…" : "Sign in"}
-      </button>
+      </OrbitButton>
     </form>
   );
 }
@@ -123,12 +125,12 @@ export function LeadsList({ emailedTo, leads, activity, months, sites, sitesTota
           Your <span className="ec-mark">leads</span>
         </h1>
         <div className="flex flex-wrap gap-2">
-          <Link href="/" className="btn-gold">
+          <OrbitButton gold href="/" className={SMALL}>
             Check a website
-          </Link>
-          <button type="button" onClick={() => change("/api/admin/session", { method: "DELETE" })} className="btn-ghost">
+          </OrbitButton>
+          <OrbitButton type="button" onClick={() => change("/api/admin/session", { method: "DELETE" })} className={SMALL}>
             Sign out
-          </button>
+          </OrbitButton>
         </div>
       </div>
 
@@ -216,7 +218,9 @@ export function LeadsList({ emailedTo, leads, activity, months, sites, sitesTota
                       <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${h.cls}`}>{h.label}</span>
                       {isRepeat(l) && <span className="rounded-full bg-[#eef0f3] px-2.5 py-0.5 text-xs font-semibold text-[#4b525c]">Earlier entry</span>}
                     </h2>
-                    <p className="truncate text-sm text-muted">{l.site}</p>
+                    <p className="truncate text-sm">
+                      <SiteLink site={l.site} />
+                    </p>
                   </div>
                   <p className="text-sm">
                     {nextStep(l)}
@@ -232,10 +236,10 @@ export function LeadsList({ emailedTo, leads, activity, months, sites, sitesTota
                       ))}
                     </select>
                   </label>
-                  <button type="button" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : l.id)} className="btn-ghost justify-self-start">
+                  <OrbitButton type="button" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : l.id)} className={`justify-self-start ${SMALL}`}>
                     {expanded ? "Close" : "Open"}
                     <span className="sr-only"> {who}</span>
-                  </button>
+                  </OrbitButton>
                 </div>
                 {expanded && <LeadDetails lead={l} activity={cameBack(l) ? activity[l.id] : undefined} onFollowUp={(d) => patch(l, { followUpOn: d })} onDelete={() => change(`/api/leads/${l.id}`, { method: "DELETE" })} />}
               </li>
@@ -248,6 +252,16 @@ export function LeadsList({ emailedTo, leads, activity, months, sites, sitesTota
         </p>
       </div>
     </div>
+  );
+}
+
+/** Opens the lead's website in a new tab. */
+function SiteLink({ site }: { site: string }) {
+  return (
+    <a href={`https://${site}`} target="_blank" rel="noopener noreferrer" className="text-gold-text underline underline-offset-2">
+      {site}
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
   );
 }
 
@@ -276,13 +290,13 @@ function LeadDetails({ lead: l, activity, onFollowUp, onDelete }: { lead: Lead; 
           {l.phone && <p className="font-medium">{l.phone}</p>}
           {l.contactOk && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <a href={`mailto:${l.email}`} className="btn-gold">
+              <OrbitButton gold href={`mailto:${l.email}`} className={SMALL}>
                 Send email
-              </a>
+              </OrbitButton>
               {l.phone && (
-                <a href={`tel:${l.phone}`} className="btn-ghost">
+                <OrbitButton href={`tel:${l.phone}`} className={SMALL}>
                   Call
-                </a>
+                </OrbitButton>
               )}
             </div>
           )}
@@ -331,7 +345,9 @@ function LeadDetails({ lead: l, activity, onFollowUp, onDelete }: { lead: Lead; 
 
         <section className={box}>
           <h3 className={heading}>Their website</h3>
-          <p className="mt-3 font-medium break-all">{l.site}</p>
+          <p className="mt-3 font-medium break-all">
+            <SiteLink site={l.site} />
+          </p>
           {l.health !== undefined && (
             <p className="mt-1">
               <span className="text-3xl font-extrabold tracking-[-0.04em] tabular-nums">{l.health}</span>
@@ -348,9 +364,9 @@ function LeadDetails({ lead: l, activity, onFollowUp, onDelete }: { lead: Lead; 
               </ol>
             </>
           )}
-          <a href={`/?scan=${l.scanId}`} className="btn-ghost mt-4">
+          <OrbitButton href={`/?scan=${l.scanId}`} className={`mt-4 ${SMALL}`}>
             View report
-          </a>
+          </OrbitButton>
         </section>
       </div>
 
