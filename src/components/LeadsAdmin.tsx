@@ -27,11 +27,9 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "n
 // Same surfaces as the main report: white panel with a warm border, cream table header.
 const PANEL = "rounded-[28px] border border-[#ebe6da] bg-white";
 const TABLE_HEAD = "hidden border-b border-[#ebe6da] bg-[#fffaf0] px-5 py-3 text-xs font-semibold tracking-wide text-gold-text uppercase";
-// One row per lead on wide screens; the same cells stack on narrow ones.
-const LEAD_COLS = "@4xl:grid @4xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.1fr)_minmax(0,1.2fr)_130px_150px_88px] @4xl:items-center @4xl:gap-3";
+// One row per website on wide screens; the same cells stack on narrow ones.
 const SITE_COLS = "@4xl:grid @4xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.4fr)_120px_190px] @4xl:items-start @4xl:gap-4";
-const CONTROL = "mt-1 block h-10 w-full rounded-[10px] border border-[#b8bec8] bg-white px-2.5 font-medium @4xl:mt-0";
-const CELL_LABEL = "font-medium @4xl:sr-only";
+const CONTROL = "mt-1 block h-10 w-full rounded-[10px] border border-[#b8bec8] bg-white px-2.5 text-sm font-medium @3xl:mt-0";
 
 export function AdminLogin() {
   const router = useRouter();
@@ -104,38 +102,26 @@ export function LeadsList({ emailedTo, leads, activity, months, sites, sitesTota
   const patch = (l: Lead, body: { status?: string; followUpOn?: string }) =>
     change(`/api/leads/${l.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-  const stats = [
-    ["People", newest.size],
-    ["Hot", count((l) => leadHeat(l) === "hot")],
-    ["Follow up today", count(isDue)],
-    ["Clients", count((l) => statusOf(l) === "client")],
+  // One-click filters, each with how many entries it shows.
+  const quick = [
+    ["all", "All", leads.length],
+    ["hot", "Hot", count((l) => leadHeat(l) === "hot")],
+    ["warm", "Warm", count((l) => leadHeat(l) === "warm")],
+    ["cold", "Cold", count((l) => leadHeat(l) === "cold")],
   ] as const;
   const views = [
     ["people", "People", newest.size],
     ["sites", "Websites checked", sitesTotal],
   ] as const;
+  const due = count(isDue);
 
   return (
-    <div className="mx-auto mt-8 grid max-w-[1292px] items-start gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-      <aside className="flex rounded-[20px] border border-[#ebe6da] bg-white flex-col gap-4 p-5 lg:sticky lg:top-6">
-        <nav aria-label="Leads views">
-          <ul className="flex flex-wrap gap-1 lg:flex-col">
-            {views.map(([id, text, n]) => (
-              <li key={id}>
-                <button
-                  type="button"
-                  aria-pressed={tab === id}
-                  onClick={() => setTab(id)}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left font-medium text-muted hover:bg-[#faf7f0] hover:text-ink aria-pressed:bg-[#faf7f0] aria-pressed:text-ink aria-pressed:shadow-[inset_3px_0_0_var(--color-gold)]"
-                >
-                  {text}
-                  <span className="font-mono text-xs font-semibold text-gold-text">{n}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="flex flex-wrap gap-2 lg:flex-col">
+    <div className="@container mx-auto mt-8 max-w-[1292px]">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-[clamp(1.8rem,1.3rem+1.6vw,2.5rem)] leading-[1.05] font-extrabold tracking-[-0.045em]">
+          Your <span className="ec-mark">leads</span>
+        </h1>
+        <div className="flex flex-wrap gap-2">
           <Link href="/" className="btn-gold">
             Check a website
           </Link>
@@ -143,180 +129,238 @@ export function LeadsList({ emailedTo, leads, activity, months, sites, sitesTota
             Sign out
           </button>
         </div>
-      </aside>
+      </div>
 
-      <div className="@container min-w-0">
-        <p className="ec-eyebrow">Encircle team</p>
-        <h1 className="mt-3 text-[clamp(1.8rem,1.3rem+1.6vw,2.75rem)] leading-[1.03] font-extrabold tracking-[-0.045em] text-balance">
-          {tab === "people" ? "Your " : "Websites "}
-          <span className="ec-mark">{tab === "people" ? "leads" : "checked"}</span>
-        </h1>
-        <p className="mt-3 max-w-[680px] text-[15px] text-muted">
-          While you are signed in, every report opens without questions and shows how to fix each problem.{" "}
-          {emailedTo ? (
-            <>
-              New leads are also emailed to <strong className="font-medium text-ink">{emailedTo}</strong>.
-            </>
-          ) : (
-            "Leads are not emailed to anyone yet: email sending isn't set up."
-          )}
+      <nav aria-label="Leads views" className="mt-5 flex gap-6 border-b border-[#ebe6da]">
+        {views.map(([id, text, n]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={tab === id}
+            onClick={() => setTab(id)}
+            className="-mb-px border-b-[3px] border-transparent pb-2.5 font-semibold text-muted hover:text-ink aria-pressed:border-gold aria-pressed:text-ink"
+          >
+            {text} <span className="font-mono text-xs text-gold-text">{n}</span>
+          </button>
+        ))}
+      </nav>
+
+      {error && (
+        <p role="alert" className="mt-4 text-sm font-medium text-[#9a1c1c]">
+          {error}
         </p>
-        <dl className="mt-5 grid grid-cols-2 gap-3 @2xl:grid-cols-4">
-          {stats.map(([label, n]) => (
-            <div key={label} className="rounded-[18px] border border-[#ebe6da] bg-[#fffaf0] px-6 py-5">
-              <dt className="text-sm text-muted">{label}</dt>
-              <dd className="mt-1 text-4xl font-extrabold tracking-[-0.04em] tabular-nums">{n}</dd>
-            </div>
-          ))}
-        </dl>
-        {error && (
-          <p role="alert" className="mt-4 text-sm font-medium text-[#9a1c1c]">
-            {error}
+      )}
+      {tab === "sites" && <SitesList sites={sites} total={sitesTotal} />}
+      <div hidden={tab !== "people"}>
+        {due > 0 && (
+          <p className="mt-5 flex flex-wrap items-center gap-3 rounded-[18px] border border-[#f0dca8] bg-[#fffaf0] px-5 py-3 font-medium">
+            {due === 1 ? "1 follow-up is due today." : `${due} follow-ups are due today.`}
+            <button
+              type="button"
+              onClick={() => {
+                setHeat("all");
+                setStatus("due");
+              }}
+              className="font-semibold text-gold-text underline underline-offset-4"
+            >
+              Show
+            </button>
           </p>
         )}
-        {tab === "sites" && <SitesList sites={sites} total={sitesTotal} />}
-        <div hidden={tab !== "people"}>
-          <div className={`mt-6 overflow-hidden ${PANEL}`}>
-            <div className="flex flex-wrap items-end gap-3 border-b border-[#ebe6da] p-5">
-              <label className="block min-w-52 flex-1 text-sm">
-                <span className="font-medium">Search</span>
-                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, email, company or website" className="mt-1 block h-11 w-full rounded-[10px] border border-[#b8bec8] bg-white px-3" />
-              </label>
-              <Filter label="Type" value={heat} onChange={setHeat} options={[["all", "All types"], ["hot", "Hot"], ["warm", "Warm"], ["cold", "Cold"]]} />
-              <Filter label="Status" value={status} onChange={setStatus} options={[["all", "Any status"], ["due", "Follow up today"], ["back", "Scanned 2 or more times"], ...LEAD_STATUSES.map((s): [string, string] => [s, STATUS[s]])]} />
-            </div>
-            {/* Column titles for the eye only: every control below carries its own label. */}
-            <div aria-hidden="true" className={`${TABLE_HEAD} ${LEAD_COLS}`}>
-              <span>Lead</span>
-              <span>Website</span>
-              <span>Next step</span>
-              <span>Status</span>
-              <span>Follow up on</span>
-              <span />
-            </div>
-            {shown.length === 0 && <p className="p-8 text-center text-muted">{leads.length ? "No leads match." : "No leads yet. They appear here once someone gives their email."}</p>}
-            <ul className="divide-y divide-[#ebe6da]">
-              {shown.map((l) => {
-                const h = HEAT[leadHeat(l)];
-                const expanded = open === l.id;
-                const who = l.name || l.email;
-                return (
-                  <li key={l.id} className="p-5 transition-colors hover:bg-[#fffdf7]">
-                    <div className={`grid gap-3 @2xl:grid-cols-2 ${LEAD_COLS}`}>
-                      <div className="min-w-0">
-                        <h2 className="flex flex-wrap items-center gap-2 font-bold tracking-[-0.02em]">
-                          <span className="break-words">{l.name || "No name"}</span>
-                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${h.cls}`}>{h.label}</span>
-                          {isRepeat(l) && <span className="rounded-full bg-[#eef0f3] px-2.5 py-0.5 text-xs font-semibold text-[#4b525c]">Earlier entry</span>}
-                          {cameBack(l) && <span className="rounded-full bg-[#e7f5ee] px-2.5 py-0.5 text-xs font-semibold text-[#1f6b45]">Scanned {activity[l.id].total} times</span>}
-                        </h2>
-                        <p className="text-sm">
-                          <a href={`mailto:${l.email}`} className="break-all text-gold-text underline">
-                            {l.email}
-                          </a>
-                          {l.phone && <span className="block">{l.phone}</span>}
-                        </p>
-                        <p className={`text-xs font-medium ${l.contactOk ? "text-[#1f6b45]" : "text-[#9a1c1c]"}`}>{l.contactOk ? "✓ Happy to be contacted" : "✕ Do not contact about services"}</p>
-                      </div>
-                      <div className="min-w-0 text-sm">
-                        <a href={`/?scan=${l.scanId}`} className="font-medium break-all underline">
-                          {l.site}
-                        </a>
-                        <p className="text-muted">
-                          {l.health !== undefined && `Health ${l.health}/100 · `}
-                          {day(l.verifiedAt ?? l.createdAt)}
-                        </p>
-                      </div>
-                      <p className="text-sm">
-                        {nextStep(l)}
-                        {isDue(l) && <strong className="block font-semibold text-[#9a1c1c]">Follow-up is due</strong>}
-                      </p>
-                      <label className="block text-sm">
-                        <span className={CELL_LABEL}>
-                          Status<span className="sr-only"> for {who}</span>
-                        </span>
-                        <select value={statusOf(l)} onChange={(e) => patch(l, { status: e.target.value })} className={CONTROL}>
-                          {LEAD_STATUSES.map((s) => (
-                            <option key={s} value={s}>
-                              {STATUS[s]}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="block text-sm">
-                        <span className={CELL_LABEL}>
-                          Follow up on<span className="sr-only"> for {who}</span>
-                        </span>
-                        <input
-                          type="date"
-                          defaultValue={l.followUpOn ?? ""}
-                          // While a year is being typed the browser reports years like 0002: wait for a real one.
-                          onChange={(e) => e.target.value >= "2020" && patch(l, { followUpOn: e.target.value })}
-                          // Clearing is saved on leaving the field: it's also empty while a date is half typed.
-                          onBlur={(e) => !e.target.value && !e.target.validity.badInput && l.followUpOn && patch(l, { followUpOn: "" })}
-                          className={CONTROL}
-                        />
-                      </label>
-                      <button type="button" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : l.id)} className="btn-ghost justify-self-start">
-                        {expanded ? "Hide" : "Details"}
-                        <span className="sr-only"> for {who}</span>
-                      </button>
-                    </div>
-                    {expanded && (
-                      <div className="mt-4 rounded-[18px] border border-[#ebe6da] bg-[#fffaf0] p-5 text-sm">
-                        <dl className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
-                          {[
-                            ["Company", l.company || "—"],
-                            ["How they reached us", KIND[l.kind ?? "report"]],
-                            ["Email confirmed", l.verifiedAt ? "Yes" : "No"],
-                            ["Saved the PDF", l.pdfAt ? day(l.pdfAt) : "No"],
-                            ...(l.followUpOn ? [["Follow-up date", day(l.followUpOn)]] : []),
-                            ...(l.answers ? answeredQuestions(l.answers).map((a) => [a.label, answerLabel(a.id, l.answers?.[a.id])]) : []),
-                          ].map(([label, value]) => (
-                            <div key={label}>
-                              <dt className="text-muted">{label}</dt>
-                              <dd className="font-medium break-words">{value}</dd>
-                            </div>
-                          ))}
-                        </dl>
-                        {interestedIn(l).length > 0 && (
-                          <p className="mt-3">
-                            <span className="text-muted">Interested in:</span> <strong className="font-medium">{interestedIn(l).join(" · ")}</strong>
-                          </p>
-                        )}
-                        {l.message && <p className="mt-3 break-words whitespace-pre-line">“{l.message}”</p>}
-                        {l.top && l.top.length > 0 && <p className="mt-3 text-muted">Main problems: {l.top.join(" · ")}</p>}
-                        {cameBack(l) && (
-                          <div className="mt-3">
-                            <h3 className="font-medium">All websites they checked</h3>
-                            <ul className="mt-1 space-y-0.5">
-                              {activity[l.id].sites.map((s) => (
-                                <li key={s.site} className="text-muted">
-                                  <a href={`/?scan=${s.scanId}`} className="font-medium break-all text-ink underline">
-                                    {s.site}
-                                  </a>{" "}
-                                  · {s.scans === 1 ? "once" : `${s.scans} times`} · last on {day(s.last)}
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => window.confirm(`Delete ${who}? This can't be undone.`) && change(`/api/leads/${l.id}`, { method: "DELETE" })}
-                          className="btn-ghost mt-4"
-                        >
-                          Delete lead<span className="sr-only"> {who}</span>
-                        </button>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <div role="group" aria-label="Type" className="flex flex-wrap gap-2">
+            {quick.map(([id, text, n]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={heat === id}
+                onClick={() => setHeat(id)}
+                className="h-11 rounded-full border border-[#e4e0d4] bg-white px-4 text-sm font-semibold hover:border-gold aria-pressed:border-gold aria-pressed:bg-gold-wash"
+              >
+                {text} <span className="font-mono text-xs text-gold-text">{n}</span>
+              </button>
+            ))}
           </div>
-          <p className="mt-4 text-sm text-muted">Leads are deleted automatically after {months} months, except clients. Emails are not checked, so some may be wrong.</p>
+          <label className="min-w-52 flex-1">
+            <span className="sr-only">Search</span>
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, email or website" className="block h-11 w-full rounded-full border border-[#b8bec8] bg-white px-5 text-sm" />
+          </label>
+          <label>
+            <span className="sr-only">Status</span>
+            <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-11 rounded-full border border-[#b8bec8] bg-white px-4 text-sm font-medium">
+              <option value="all">Any status</option>
+              <option value="due">Follow up today</option>
+              <option value="back">Scanned 2 or more times</option>
+              {LEAD_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {STATUS[s]}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
+
+        {shown.length === 0 && <p className={`mt-4 p-8 text-center text-muted ${PANEL}`}>{leads.length ? "No leads match." : "No leads yet. They appear here once someone gives their email."}</p>}
+        <ul className={`mt-4 divide-y divide-[#ebe6da] overflow-hidden ${PANEL} ${shown.length ? "" : "hidden"}`}>
+          {shown.map((l) => {
+            const h = HEAT[leadHeat(l)];
+            const expanded = open === l.id;
+            const who = l.name || l.email;
+            return (
+              <li key={l.id} className={expanded ? "bg-[#fffdf7]" : undefined}>
+                <div className="grid items-center gap-3 p-5 @3xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1.5fr)_150px_96px] @3xl:gap-5">
+                  <div className="min-w-0">
+                    <h2 className="flex flex-wrap items-center gap-2 font-bold tracking-[-0.02em]">
+                      <span className="break-words">{l.name || "No name"}</span>
+                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${h.cls}`}>{h.label}</span>
+                      {isRepeat(l) && <span className="rounded-full bg-[#eef0f3] px-2.5 py-0.5 text-xs font-semibold text-[#4b525c]">Earlier entry</span>}
+                    </h2>
+                    <p className="truncate text-sm text-muted">{l.site}</p>
+                  </div>
+                  <p className="text-sm">
+                    {nextStep(l)}
+                    {l.followUpOn && <span className={`block ${isDue(l) ? "font-semibold text-[#9a1c1c]" : "text-muted"}`}>{isDue(l) ? "Follow-up is due" : "Follow up"} · {day(l.followUpOn)}</span>}
+                  </p>
+                  <label>
+                    <span className="sr-only">Status for {who}</span>
+                    <select value={statusOf(l)} onChange={(e) => patch(l, { status: e.target.value })} className={CONTROL}>
+                      {LEAD_STATUSES.map((s) => (
+                        <option key={s} value={s}>
+                          {STATUS[s]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button type="button" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : l.id)} className="btn-ghost justify-self-start">
+                    {expanded ? "Close" : "Open"}
+                    <span className="sr-only"> {who}</span>
+                  </button>
+                </div>
+                {expanded && <LeadDetails lead={l} activity={cameBack(l) ? activity[l.id] : undefined} onFollowUp={(d) => patch(l, { followUpOn: d })} onDelete={() => change(`/api/leads/${l.id}`, { method: "DELETE" })} />}
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-4 text-sm text-muted">
+          {emailedTo ? `New leads are also emailed to ${emailedTo}. ` : "Email alerts for new leads aren't set up. "}
+          Leads are deleted after {months} months, except clients.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// How many of their websites to list before "Show all".
+const SITES_SHOWN = 5;
+
+/** Everything about one lead, in three short groups. Empty answers are left out. */
+function LeadDetails({ lead: l, activity, onFollowUp, onDelete }: { lead: Lead; activity?: Activity; onFollowUp: (day: string) => void; onDelete: () => void }) {
+  const [allSites, setAllSites] = useState(false);
+  const who = l.name || l.email;
+  const facts: [string, string][] = [
+    ["Company", l.company ?? ""],
+    ["How they reached us", KIND[l.kind ?? "report"]],
+    ["Saved the PDF", l.pdfAt ? day(l.pdfAt) : ""],
+    ...(l.answers ? answeredQuestions(l.answers).map((a): [string, string] => [a.label, answerLabel(a.id, l.answers?.[a.id])]) : []),
+  ];
+  const sites = activity?.sites ?? [];
+  const interests = interestedIn(l);
+  const heading = "text-xs font-semibold tracking-wide text-gold-text uppercase";
+
+  return (
+    <div className="grid gap-6 border-t border-[#ebe6da] p-5 text-sm @3xl:grid-cols-3">
+      <section>
+        <h3 className={heading}>Contact</h3>
+        <p className="mt-2">
+          <a href={`mailto:${l.email}`} className="break-all text-gold-text underline">
+            {l.email}
+          </a>
+          {l.phone && <span className="block">{l.phone}</span>}
+          <span className={`mt-1 block font-medium ${l.contactOk ? "text-[#1f6b45]" : "text-[#9a1c1c]"}`}>{l.contactOk ? "✓ Happy to be contacted" : "✕ Do not contact about services"}</span>
+        </p>
+        <label className="mt-3 block">
+          <span className="font-medium">
+            Follow up on<span className="sr-only"> for {who}</span>
+          </span>
+          <input
+            type="date"
+            defaultValue={l.followUpOn ?? ""}
+            // While a year is being typed the browser reports years like 0002: wait for a real one.
+            onChange={(e) => e.target.value >= "2020" && onFollowUp(e.target.value)}
+            // Clearing is saved on leaving the field: it's also empty while a date is half typed.
+            onBlur={(e) => !e.target.value && !e.target.validity.badInput && l.followUpOn && onFollowUp("")}
+            className={CONTROL}
+          />
+        </label>
+      </section>
+
+      <section>
+        <h3 className={heading}>What they told us</h3>
+        <dl className="mt-2 space-y-1">
+          {facts
+            .filter(([, value]) => value)
+            .map(([label, value]) => (
+              <div key={label}>
+                <dt className="inline text-muted">{label}: </dt>
+                <dd className="inline font-medium break-words">{value}</dd>
+              </div>
+            ))}
+        </dl>
+        {interests.length > 0 && (
+          <p className="mt-1">
+            <span className="text-muted">Interested in: </span>
+            <span className="font-medium">{interests.join(", ")}</span>
+          </p>
+        )}
+        {l.message && <p className="mt-2 break-words whitespace-pre-line">“{l.message}”</p>}
+      </section>
+
+      <section className="min-w-0">
+        <h3 className={heading}>Their website</h3>
+        <p className="mt-2">
+          <a href={`/?scan=${l.scanId}`} className="font-medium break-all underline">
+            {l.site}
+          </a>
+          <span className="block text-muted">
+            {l.health !== undefined && `Health ${l.health}/100 · `}
+            {day(l.verifiedAt ?? l.createdAt)}
+          </span>
+        </p>
+        {l.top && l.top.length > 0 && (
+          <ul className="mt-2 ml-4 list-disc text-muted">
+            {l.top.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        )}
+        {activity && (
+          <>
+            <p className="mt-3 font-medium">
+              Scanned {activity.total} times · {sites.length === 1 ? "1 website" : `${sites.length} websites`}
+            </p>
+            <ul className="mt-1 space-y-0.5">
+              {(allSites ? sites : sites.slice(0, SITES_SHOWN)).map((s) => (
+                <li key={s.site} className="text-muted">
+                  <a href={`/?scan=${s.scanId}`} className="break-all text-ink underline">
+                    {s.site}
+                  </a>{" "}
+                  · {s.scans === 1 ? "once" : `${s.scans} times`}
+                </li>
+              ))}
+            </ul>
+            {sites.length > SITES_SHOWN && (
+              <button type="button" aria-expanded={allSites} onClick={() => setAllSites(!allSites)} className="mt-1 font-semibold text-gold-text underline">
+                {allSites ? "Show fewer" : `Show all ${sites.length}`}
+              </button>
+            )}
+          </>
+        )}
+      </section>
+
+      <div className="@3xl:col-span-3">
+        <button type="button" onClick={() => window.confirm(`Delete ${who}? This can't be undone.`) && onDelete()} className="text-sm font-medium text-[#9a1c1c] underline underline-offset-4">
+          Delete lead<span className="sr-only"> {who}</span>
+        </button>
       </div>
     </div>
   );
