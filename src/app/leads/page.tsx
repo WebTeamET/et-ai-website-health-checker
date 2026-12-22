@@ -13,7 +13,6 @@ export const metadata = { title: "Leads", robots: { index: false, follow: false 
 export default function LeadsPage() {
   return (
     <div className="page-wide">
-      <ToolNav />
       <Suspense fallback={<p className="mt-8 text-muted">Loading…</p>}>
         <Leads />
       </Suspense>
@@ -25,14 +24,23 @@ async function Leads() {
   await connection();
   if (!adminConfigured()) {
     return (
-      <div className="card mt-10 p-8">
-        <h1 className="text-xl font-medium">The Leads page is closed</h1>
-        <p className="mt-1 text-muted">Set ADMIN_PASSWORD (at least 12 characters) on the server to open it.</p>
-      </div>
+      <>
+        <ToolNav />
+        <div className="mx-auto mt-10 max-w-[1280px] rounded-[28px] border border-[#ebe6da] bg-white p-8">
+          <h1 className="text-2xl font-extrabold tracking-[-0.035em]">The Leads page is closed</h1>
+          <p className="mt-1 text-muted">Set ADMIN_PASSWORD (at least 12 characters) on the server to open it.</p>
+        </div>
+      </>
     );
   }
   // Leads are only read after the password check, so they never reach anyone else's browser.
-  if (!(await isAdmin())) return <AdminLogin />;
+  if (!(await isAdmin()))
+    return (
+      <>
+        <ToolNav />
+        <AdminLogin />
+      </>
+    );
   // "Today" for the team in Rajkot; en-CA gives YYYY-MM-DD.
   const [leads, sites] = await Promise.all([listLeads(), checkedSites()]);
   // Latest activity first, so a client who comes back moves to the top.
