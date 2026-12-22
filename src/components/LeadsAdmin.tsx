@@ -2,7 +2,6 @@
 
 // Private list of leads: who they are, what they said, and how far we got with them.
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { answerLabel, answeredQuestions, leadHeat, nextStep, type Heat } from "@/lib/lead-questions";
 import { OrbitButton } from "./ResultLook";
@@ -41,19 +40,16 @@ export function AdminScreen({ children }: { children: React.ReactNode }) {
   return (
     <div className="page-wide relative isolate flex min-h-svh flex-col overflow-hidden bg-white">
       <div aria-hidden="true" className="ec-backdrop absolute inset-0 -z-10" />
-      <div aria-hidden="true" className="absolute top-[8%] left-1/2 -z-10 h-[460px] w-[900px] -translate-x-1/2 bg-[radial-gradient(closest-side,rgb(246_196_69/0.24),transparent)]" />
       {/* Wrapped: placed directly in the column, the header would shrink to fit its contents. */}
       <div>
         <ToolNav />
       </div>
       <div className="flex flex-1 flex-col items-center justify-center py-10">
-        {/* The ring sits to the left of the name, so the image is nudged left to centre the word over the box. */}
-        <Link href="/">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-dark.svg" alt="Encircle Technologies: Website Health Check" width={160} height={77} className="h-20 w-auto -translate-x-[11%]" />
-        </Link>
-        <p className="ec-eyebrow mt-5">Lead admin</p>
-        <div className="mt-5 w-full max-w-[334px] rounded-[20px] border border-[#ebe6da] bg-[#fdfaf3] px-6 py-10 shadow-[0_24px_50px_-28px_rgb(60_40_0/0.35)]">{children}</div>
+        <div className="relative w-full max-w-[334px]">
+          {/* The glow is tied to the box, so it stays centred behind it at any screen height. */}
+          <div aria-hidden="true" className="pointer-events-none absolute top-1/2 left-1/2 -z-10 h-[520px] w-[900px] -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(closest-side,rgb(246_196_69/0.3),transparent)]" />
+          <div className="rounded-[20px] border border-[#ebe6da] bg-[#fdfaf3] px-6 py-10 shadow-[0_24px_50px_-28px_rgb(60_40_0/0.35)]">{children}</div>
+        </div>
       </div>
     </div>
   );
