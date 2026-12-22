@@ -322,10 +322,12 @@ select {
 .ec-orbit-wrap:focus-within .ec-orbit, .ec-orbit-wrap:focus-within .ec-upright,
 .ec-orbit-wrap[data-paused] .ec-orbit, .ec-orbit-wrap[data-paused] .ec-upright { animation-play-state: paused; }
 .ec-spin-slow { animation: ec-spin 40s linear infinite; }
+/* Start screen: the gold dot goes once round the outer ring. */
+.ec-ring-dot { animation: ec-spin 14s linear infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   .ec-glow, .ec-ping, .ec-nudge, .ec-rise, .ec-bob, .ec-mark,
-  .ec-orbit, .ec-orbit .ec-upright, .ec-spin-slow { animation: none !important; }
+  .ec-orbit, .ec-orbit .ec-upright, .ec-spin-slow, .ec-ring-dot { animation: none !important; }
   .ec-mark { background-size: 100% 100%; }
   .ec-btn-orbit g { display: none; }
   .ec-lift:hover { transform: none; }

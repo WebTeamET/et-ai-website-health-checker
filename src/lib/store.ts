@@ -43,7 +43,9 @@ export async function createScan(input: {
     site: new URL(input.url).hostname,
     mode: input.mode,
     maxPages: input.mode === "single" ? 1 : input.maxPages,
-    viewports: input.viewports,
+    // Desktop only for now, to keep scans quick. To bring mobile back, use
+    // input.viewports here and restore the device picker in ScanForm.
+    viewports: ["desktop"],
     status: "queued",
     progress: { stage: "Waiting for scanner", pagesDone: 0, pagesTotal: 0 },
     createdAt: new Date().toISOString(),

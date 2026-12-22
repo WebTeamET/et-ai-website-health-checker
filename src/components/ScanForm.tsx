@@ -43,7 +43,7 @@ export function ScanForm({
   // Whole site by default: the journey check needs more than one page.
   const [mode, setMode] = useState<ScanMode>("site");
   const [maxPages, setMaxPages] = useState(5);
-  const [viewports, setViewports] = useState<Viewport[]>(["desktop", "mobile"]);
+  const [viewports] = useState<Viewport[]>(["desktop", "mobile"]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -105,16 +105,9 @@ export function ScanForm({
             {!scanning && <span aria-hidden="true">→</span>}
           </OrbitButton>
         </div>
-        {/* The spec lets owners pick the page limit and devices: kept, but as one quiet line with good defaults. */}
+        {/* The spec lets owners pick the page limit and devices: kept (devices hidden for now), but as one quiet line with good defaults. */}
         <div data-hide={scanning || undefined} className="mt-4 flex data-[hide]:hidden flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-muted">
-          <MiniSelect id="scan-pages" label="Pages" value={pages} onChange={setPages} options={[["1", "1"], ["3", "3"], ["5", "5"], ["10", "10"]]} />
-          <MiniSelect
-            id="scan-devices"
-            label="Devices"
-            value={viewports.join("+")}
-            onChange={(v) => setViewports(v.split("+") as Viewport[])}
-            options={[["desktop+mobile", "Desktop and mobile"], ["desktop", "Desktop"], ["mobile", "Mobile"]]}
-          />
+          <PageChoice value={pages} onChange={setPages} />
         </div>
         </fieldset>
         <p id="url-hint" className="mt-4 text-xs font-medium tracking-[0.14em] text-muted uppercase">
@@ -165,7 +158,7 @@ export function ScanForm({
           </div>
 
           {/* Real dropdowns, always visible, each with a good default. Side by side even in the narrow sidebar. */}
-          <div className="mt-4 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-3">
             <Dropdown
               id="scan-pages"
               label="Pages"
@@ -179,17 +172,6 @@ export function ScanForm({
                 ["3", "3 pages"],
                 ["5", "5 pages"],
                 ["10", "10 pages"],
-              ]}
-            />
-            <Dropdown
-              id="scan-devices"
-              label="Devices"
-              value={viewports.join("+")}
-              onChange={(v) => setViewports(v.split("+") as Viewport[])}
-              options={[
-                ["desktop+mobile", "Both devices"],
-                ["desktop", "Desktop only"],
-                ["mobile", "Mobile only"],
               ]}
             />
           </div>
@@ -209,23 +191,24 @@ export function ScanForm({
 }
 
 /** Small inline dropdown for the starting page: "Pages 5 ▾". Native select, so keyboard and phones work. */
-function MiniSelect({ id, label, value, options, onChange }: { id: string; label: string; value: string; options: [value: string, label: string][]; onChange: (v: string) => void }) {
+/** Page limit: a native dropdown (keyboard and phone friendly) styled as one pill. */
+function PageChoice({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <span className="inline-flex items-center gap-2">
-      <label htmlFor={id}>{label}</label>
+    <div className="inline-flex items-center rounded-full border border-[#e6dcc2] bg-white pl-4 shadow-[0_8px_20px_-14px_rgb(120_80_10/0.45)] transition-colors focus-within:border-gold hover:border-gold">
+      <label htmlFor="scan-pages">Pages to check</label>
+      <span aria-hidden="true" className="ml-3 h-5 w-px bg-[#e6dcc2]" />
       <select
-        id={id}
+        id="scan-pages"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 rounded-full border border-[#d9cfb8] bg-white pr-8 pl-3 text-sm font-medium text-ink hover:border-gold"
+        className="h-11 rounded-r-full bg-transparent pr-10 pl-3 text-sm font-semibold text-ink"
       >
-        {options.map(([v, text]) => (
-          <option key={v} value={v}>
-            {text}
-          </option>
-        ))}
+        <option value="1">1 page</option>
+        <option value="3">3 pages</option>
+        <option value="5">5 pages</option>
+        <option value="10">10 pages</option>
       </select>
-    </span>
+    </div>
   );
 }
 

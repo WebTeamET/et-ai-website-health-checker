@@ -241,14 +241,18 @@ export function SidePanel({
   );
 }
 
-/** Two thin rings behind the start screen and a gold dot on the outer one (still, as on the reference).
+/** Two thin rings behind the start screen and a gold dot circling the outer one.
  *  Placed low enough that the header doesn't cover the top of the outer ring. */
 function StartRings() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 print:hidden">
+    // overflow-x-clip: the turning box must not add sideways scrolling on phones.
+    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 overflow-x-clip print:hidden">
       <span className="absolute top-[124px] left-1/2 size-[560px] -translate-x-1/2 rounded-full border border-gold/25" />
       <span className="absolute top-[204px] left-1/2 size-[400px] -translate-x-1/2 rounded-full border border-gold/30" />
-      <span className="absolute top-[162px] left-[calc(50%-156px)] size-2.5 rounded-full bg-gold shadow-[0_0_0_4px_rgb(237_168_0/0.18)]" />
+      {/* Same box as the outer ring, so turning it carries the dot along the ring. */}
+      <span className="ec-ring-dot absolute top-[124px] left-1/2 size-[560px] -translate-x-1/2">
+        <span className="absolute top-[38px] left-[124px] size-2.5 rounded-full bg-gold shadow-[0_0_0_4px_rgb(237_168_0/0.18)]" />
+      </span>
     </div>
   );
 }
