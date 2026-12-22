@@ -220,6 +220,7 @@ async function scanOnePage(
 /** Turn browser errors into something a site owner can act on. */
 function friendlyError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
+  if (raw === "PAGE_TIME_LIMIT") return "This page took too long to check.";
   if (/^BOT_PROTECTION/.test(raw))
     return "This site's firewall blocked our scanner (it shows automated visitors a security check). The site owner can allow the scanner, then scan again.";
   if (/ERR_NAME_NOT_RESOLVED/.test(raw)) return "We couldn't find this domain. Check the spelling.";
@@ -243,6 +244,8 @@ function errorCodeFor(message: string): ScanErrorCode {
 // A Vercel function has less memory than a server, so fewer pages are opened at once.
 const PAGE_CONCURRENCY = process.env.VERCEL ? 2 : 3;
 
+const PAGE_LIMIT_MS = 150_000;
+
 async function runScan(scan: Scan, deadline: number) {
   const started = Date.now();
   // Heartbeat: keep our claim fresh so the stale-claim check never steals a live scan.
@@ -260,13 +263,25 @@ async function runScanInner(scan: Scan, started: number, deadline: number) {
   scan.progress = { stage: "Opening the page", pagesDone: 0, pagesTotal: 1 };
   await saveScan(scan);
 
+  // A serverless run is killed at its time limit, which would leave the scan stuck and
+  // restarting for ever. So a page that hangs is given up on before that happens.
+  const withinTime = <T>(work: Promise<T>): Promise<T> => {
+    if (deadline === Infinity) return work; // the long-running worker has no limit
+    const ms = Math.max(1_000, Math.min(PAGE_LIMIT_MS, deadline + 60_000 - Date.now()));
+    let timer: ReturnType<typeof setTimeout>;
+    const limit = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("PAGE_TIME_LIMIT")), ms);
+    });
+    return Promise.race([work, limit]).finally(() => clearTimeout(timer));
+  };
+
   const linkCache = new Map<string, number>();
   const results: PageResult[] = [];
   // With versions, by page; the site-wide list uses the first page that loaded.
   const techByPage: Awaited<ReturnType<typeof scanPage>>["tech"][] = [];
   const scanUrl = async (url: string, index: number) => {
     try {
-      const { page, links, tech } = await scanOnePage(scan, url, index, linkCache);
+      const { page, links, tech } = await withinTime(scanOnePage(scan, url, index, linkCache));
       techByPage[index] = tech;
       results[index] = page;
       return links;
