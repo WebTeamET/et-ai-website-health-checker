@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { answerLabel, answeredQuestions, leadHeat, nextStep, type Heat } from "@/lib/lead-questions";
 import { interestedIn } from "@/lib/interest";
+import { scoreBand } from "@/lib/scoring";
 import { LEAD_STATUSES, type Lead, type LeadStatus } from "@/lib/types";
 import type { Activity, CheckedSite, Stage } from "@/lib/visitors";
 
@@ -250,115 +251,132 @@ export function LeadsList({ emailedTo, leads, activity, months, sites, sitesTota
   );
 }
 
-// How many of their websites to list before "Show all".
-const SITES_SHOWN = 5;
-
-/** Everything about one lead, in three short groups. Empty answers are left out. */
+/** Everything about one lead in three boxes: reach them, know them, their website. Empty answers are left out. */
 function LeadDetails({ lead: l, activity, onFollowUp, onDelete }: { lead: Lead; activity?: Activity; onFollowUp: (day: string) => void; onDelete: () => void }) {
-  const [allSites, setAllSites] = useState(false);
   const who = l.name || l.email;
   const facts: [string, string][] = [
     ["Company", l.company ?? ""],
-    ["How they reached us", KIND[l.kind ?? "report"]],
+    ...(l.answers ? answeredQuestions(l.answers).map((a): [string, string] => [a.label === "When" ? "Wants to fix it" : a.label, answerLabel(a.id, l.answers?.[a.id])]) : []),
+    ["Came to us by", KIND[l.kind ?? "report"]],
     ["Saved the PDF", l.pdfAt ? day(l.pdfAt) : ""],
-    ...(l.answers ? answeredQuestions(l.answers).map((a): [string, string] => [a.label, answerLabel(a.id, l.answers?.[a.id])]) : []),
   ];
-  const sites = activity?.sites ?? [];
   const interests = interestedIn(l);
-  const heading = "text-xs font-semibold tracking-wide text-gold-text uppercase";
+  const box = "min-w-0 rounded-[18px] border border-[#ebe6da] bg-white p-5";
+  const heading = "text-base font-bold tracking-[-0.02em]";
 
   return (
-    <div className="grid gap-6 border-t border-[#ebe6da] p-5 text-sm @3xl:grid-cols-3">
-      <section>
-        <h3 className={heading}>Contact</h3>
-        <p className="mt-2">
-          <a href={`mailto:${l.email}`} className="break-all text-gold-text underline">
-            {l.email}
-          </a>
-          {l.phone && <span className="block">{l.phone}</span>}
-          <span className={`mt-1 block font-medium ${l.contactOk ? "text-[#1f6b45]" : "text-[#9a1c1c]"}`}>{l.contactOk ? "✓ Happy to be contacted" : "✕ Do not contact about services"}</span>
-        </p>
-        <label className="mt-3 block">
-          <span className="font-medium">
-            Follow up on<span className="sr-only"> for {who}</span>
-          </span>
-          <input
-            type="date"
-            defaultValue={l.followUpOn ?? ""}
-            // While a year is being typed the browser reports years like 0002: wait for a real one.
-            onChange={(e) => e.target.value >= "2020" && onFollowUp(e.target.value)}
-            // Clearing is saved on leaving the field: it's also empty while a date is half typed.
-            onBlur={(e) => !e.target.value && !e.target.validity.badInput && l.followUpOn && onFollowUp("")}
-            className={CONTROL}
-          />
-        </label>
-      </section>
-
-      <section>
-        <h3 className={heading}>What they told us</h3>
-        <dl className="mt-2 space-y-1">
-          {facts
-            .filter(([, value]) => value)
-            .map(([label, value]) => (
-              <div key={label}>
-                <dt className="inline text-muted">{label}: </dt>
-                <dd className="inline font-medium break-words">{value}</dd>
-              </div>
-            ))}
-        </dl>
-        {interests.length > 0 && (
-          <p className="mt-1">
-            <span className="text-muted">Interested in: </span>
-            <span className="font-medium">{interests.join(", ")}</span>
+    <div className="border-t border-[#ebe6da] p-5 text-sm">
+      <div className="grid gap-4 @3xl:grid-cols-3">
+        <section className={box}>
+          <h3 className={heading}>Contact them</h3>
+          <p className={`mt-3 rounded-[10px] px-3 py-2 font-semibold ${l.contactOk ? "bg-[#e7f5ee] text-[#1f6b45]" : "bg-[#fdecec] text-[#9a1c1c]"}`}>
+            {l.contactOk ? "✓ You can contact them" : "✕ Do not contact about services"}
           </p>
-        )}
-        {l.message && <p className="mt-2 break-words whitespace-pre-line">“{l.message}”</p>}
-      </section>
+          <p className="mt-3 break-all font-medium">{l.email}</p>
+          {l.phone && <p className="font-medium">{l.phone}</p>}
+          {l.contactOk && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <a href={`mailto:${l.email}`} className="btn-gold">
+                Send email
+              </a>
+              {l.phone && (
+                <a href={`tel:${l.phone}`} className="btn-ghost">
+                  Call
+                </a>
+              )}
+            </div>
+          )}
+          <label className="mt-4 block border-t border-[#ebe6da] pt-4">
+            <span className="font-medium">
+              Remind me to follow up on<span className="sr-only"> ({who})</span>
+            </span>
+            <input
+              type="date"
+              defaultValue={l.followUpOn ?? ""}
+              // While a year is being typed the browser reports years like 0002: wait for a real one.
+              onChange={(e) => e.target.value >= "2020" && onFollowUp(e.target.value)}
+              // Clearing is saved on leaving the field: it's also empty while a date is half typed.
+              onBlur={(e) => !e.target.value && !e.target.validity.badInput && l.followUpOn && onFollowUp("")}
+              className="mt-2 block h-11 w-full rounded-[10px] border border-[#b8bec8] bg-white px-3 font-medium"
+            />
+          </label>
+        </section>
 
-      <section className="min-w-0">
-        <h3 className={heading}>Their website</h3>
-        <p className="mt-2">
-          <a href={`/?scan=${l.scanId}`} className="font-medium break-all underline">
-            {l.site}
+        <section className={box}>
+          <h3 className={heading}>About them</h3>
+          <dl className="mt-2 divide-y divide-[#f1ece1]">
+            {facts
+              .filter(([, value]) => value)
+              .map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-4 py-2">
+                  <dt className="text-muted">{label}</dt>
+                  <dd className="min-w-0 text-right font-semibold break-words">{value}</dd>
+                </div>
+              ))}
+          </dl>
+          {interests.length > 0 && (
+            <>
+              <p className="mt-2 text-muted">Looked at</p>
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {interests.map((i) => (
+                  <li key={i} className="rounded-full bg-gold-wash px-3 py-1 font-medium">
+                    {i}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {l.message && <p className="mt-3 rounded-[10px] bg-[#fffaf0] p-3 break-words whitespace-pre-line">“{l.message}”</p>}
+        </section>
+
+        <section className={box}>
+          <h3 className={heading}>Their website</h3>
+          <p className="mt-3 font-medium break-all">{l.site}</p>
+          {l.health !== undefined && (
+            <p className="mt-1">
+              <span className="text-3xl font-extrabold tracking-[-0.04em] tabular-nums">{l.health}</span>
+              <span className="text-muted"> / 100 health · {scoreBand(l.health).label}</span>
+            </p>
+          )}
+          {l.top && l.top.length > 0 && (
+            <>
+              <p className="mt-3 text-muted">Main problems</p>
+              <ol className="mt-1 ml-5 list-decimal space-y-1">
+                {l.top.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ol>
+            </>
+          )}
+          <a href={`/?scan=${l.scanId}`} className="btn-ghost mt-4">
+            View report
           </a>
-          <span className="block text-muted">
-            {l.health !== undefined && `Health ${l.health}/100 · `}
-            {day(l.verifiedAt ?? l.createdAt)}
-          </span>
-        </p>
-        {l.top && l.top.length > 0 && (
-          <ul className="mt-2 ml-4 list-disc text-muted">
-            {l.top.map((t) => (
-              <li key={t}>{t}</li>
+        </section>
+      </div>
+
+      {/* Closed by default: a long list here hides what matters. */}
+      {activity && (
+        <details className={`mt-4 ${box}`}>
+          <summary className="cursor-pointer font-bold">
+            Other checks: {activity.total} scans on {activity.sites.length === 1 ? "1 website" : `${activity.sites.length} websites`}
+          </summary>
+          <ul className="mt-3 divide-y divide-[#f1ece1]">
+            {activity.sites.map((s) => (
+              <li key={s.site} className="flex flex-wrap justify-between gap-2 py-2">
+                <a href={`/?scan=${s.scanId}`} className="min-w-0 font-medium break-all underline">
+                  {s.site}
+                </a>
+                <span className="text-muted">
+                  {s.scans === 1 ? "1 scan" : `${s.scans} scans`} · last on {day(s.last)}
+                </span>
+              </li>
             ))}
           </ul>
-        )}
-        {activity && (
-          <>
-            <p className="mt-3 font-medium">
-              Scanned {activity.total} times · {sites.length === 1 ? "1 website" : `${sites.length} websites`}
-            </p>
-            <ul className="mt-1 space-y-0.5">
-              {(allSites ? sites : sites.slice(0, SITES_SHOWN)).map((s) => (
-                <li key={s.site} className="text-muted">
-                  <a href={`/?scan=${s.scanId}`} className="break-all text-ink underline">
-                    {s.site}
-                  </a>{" "}
-                  · {s.scans === 1 ? "once" : `${s.scans} times`}
-                </li>
-              ))}
-            </ul>
-            {sites.length > SITES_SHOWN && (
-              <button type="button" aria-expanded={allSites} onClick={() => setAllSites(!allSites)} className="mt-1 font-semibold text-gold-text underline">
-                {allSites ? "Show fewer" : `Show all ${sites.length}`}
-              </button>
-            )}
-          </>
-        )}
-      </section>
+        </details>
+      )}
 
-      <div className="@3xl:col-span-3">
-        <button type="button" onClick={() => window.confirm(`Delete ${who}? This can't be undone.`) && onDelete()} className="text-sm font-medium text-[#9a1c1c] underline underline-offset-4">
+      <div className="mt-4 text-right">
+        <button type="button" onClick={() => window.confirm(`Delete ${who}? This can't be undone.`) && onDelete()} className="font-medium text-[#9a1c1c] underline underline-offset-4">
           Delete lead<span className="sr-only"> {who}</span>
         </button>
       </div>
