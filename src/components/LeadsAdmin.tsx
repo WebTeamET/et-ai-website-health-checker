@@ -2,6 +2,7 @@
 
 // Private list of leads: who they are, what they said, and how far we got with them.
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { answerLabel, answeredQuestions, leadHeat, nextStep, type Heat } from "@/lib/lead-questions";
 import { OrbitButton } from "./ResultLook";
@@ -34,6 +35,22 @@ const SMALL = "min-h-11! px-5! py-2.5! text-[15px]!";
 const SITE_COLS = "@4xl:grid @4xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.4fr)_120px_190px] @4xl:items-start @4xl:gap-4";
 const CONTROL = "mt-1 block h-10 w-full rounded-[10px] border border-[#b8bec8] bg-white px-2.5 text-sm font-medium @3xl:mt-0";
 
+/** Signed-out screens: centred on the grid background, with only the logo (no site header). */
+export function AdminScreen({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="relative isolate flex min-h-svh flex-col items-center justify-center overflow-hidden bg-white px-4 py-10">
+      <div aria-hidden="true" className="ec-backdrop absolute inset-0 -z-10" />
+      <div aria-hidden="true" className="absolute top-[8%] left-1/2 -z-10 h-[460px] w-[900px] -translate-x-1/2 bg-[radial-gradient(closest-side,rgb(246_196_69/0.24),transparent)]" />
+      <Link href="/" className="rounded-full bg-white px-5 py-2 shadow-[0_10px_30px_-12px_rgb(15_15_16/0.2)]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/logo-dark.svg" alt="Encircle Technologies: Website Health Check" width={104} height={50} className="h-10 w-auto" />
+      </Link>
+      <p className="ec-eyebrow mt-5">Lead admin</p>
+      <div className="mt-5 w-full max-w-[334px] rounded-[20px] border border-[#ebe6da] bg-[#fdfaf3] px-6 py-10 shadow-[0_24px_50px_-28px_rgb(60_40_0/0.35)]">{children}</div>
+    </div>
+  );
+}
+
 export function AdminLogin() {
   const router = useRouter();
   const [password, setPassword] = useState("");
@@ -41,7 +58,7 @@ export function AdminLogin() {
   const [error, setError] = useState("");
   return (
     <form
-      className="mx-auto mt-10 max-w-sm space-y-4 rounded-[28px] border border-[#ebe6da] bg-white p-8"
+      className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -52,7 +69,7 @@ export function AdminLogin() {
         setBusy(false);
       }}
     >
-      <h1 className="text-2xl font-extrabold tracking-[-0.035em]">Encircle team sign-in</h1>
+      <h1 className="sr-only">Encircle team sign-in</h1>
       <label className="block">
         <span className="text-sm font-medium">Password</span>
         <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="field mt-1 h-11 w-full" />
@@ -62,7 +79,7 @@ export function AdminLogin() {
           {error}
         </p>
       )}
-      <OrbitButton gold type="submit" disabled={busy || !password}>
+      <OrbitButton gold type="submit" disabled={busy || !password} className="w-full">
         {busy ? "Checking…" : "Sign in"}
       </OrbitButton>
     </form>
