@@ -27,6 +27,8 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: `frame-ancestors 'self' ${EMBED_ORIGINS}` },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Test copies stay out of Google. Set ALLOW_INDEXING=true (then rebuild) on the public site only.
+          ...(process.env.ALLOW_INDEXING === "true" ? [] : [{ key: "X-Robots-Tag", value: "noindex, nofollow" }]),
         ],
       },
     ];
