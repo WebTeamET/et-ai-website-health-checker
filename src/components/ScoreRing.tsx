@@ -8,8 +8,8 @@ const TONE = {
 };
 
 /** Circular score gauge. Number and label are real text for screen readers. */
-export function ScoreRing({ score, size = 176, compact, caption = true, gradient }: { score: number; size?: number; compact?: boolean; caption?: boolean; /** Light to full colour around the ring. */ gradient?: boolean }) {
-  const band = scoreBand(score);
+export function ScoreRing({ score, size = 176, compact, caption = true, gradient, word }: { score: number; size?: number; compact?: boolean; caption?: boolean; /** Light to full colour around the ring. */ gradient?: boolean; /** Replaces the score's own word, e.g. for a critical problem. */ word?: { label: string; tone: keyof typeof TONE } }) {
+  const band = word ?? scoreBand(score);
   const tone = TONE[band.tone];
   const fill = useId();
   const r = 42;

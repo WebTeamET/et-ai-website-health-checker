@@ -1,9 +1,9 @@
 // Overview panels: overall health + first move, speed, tracking, pages read, stuck points.
-import type { GroupedIssue } from "@/lib/group";
+import { groupIssues, isCritical, type GroupedIssue } from "@/lib/group";
 import type { RoadmapItem } from "@/lib/roadmap";
 import type { Scan } from "@/lib/types";
 import { DOMAIN_LABELS } from "@/lib/rules";
-import { overallHealth, scoreBand } from "@/lib/scoring";
+import { overallHealth, scoreBand, verdict } from "@/lib/scoring";
 import { ScoreRing } from "./ScoreRing";
 
 export { overallHealth };
@@ -11,15 +11,17 @@ export { overallHealth };
 export function HealthHero({ scan, firstMove, onOpen }: { scan: Scan; firstMove?: RoadmapItem; onOpen?: () => void }) {
   const s = scan.summary!;
   const health = overallHealth(scan);
-  const band = scoreBand(health);
+  const critical = groupIssues(scan.pages.flatMap((p) => p.issues)).filter(isCritical).length;
+  const band = verdict(health, critical);
   return (
     <section aria-labelledby="health-heading" className="card grid gap-6 p-6 @4xl:grid-cols-[auto_1fr_minmax(0,360px)] @4xl:items-center">
-      <ScoreRing score={health} size={132} />
+      <ScoreRing score={health} size={132} word={band} />
       <div>
         <h2 id="health-heading" className="text-2xl font-medium tracking-[-0.02em]">
           Website health: {band.label.toLowerCase()}
         </h2>
         <p className="mt-1 text-muted">
+          {scan.notChecked && <span className="block font-medium text-ink">{scan.notChecked.join(" ")}</span>}
           Average of accessibility, security and critical errors across {s.pagesScanned} page{s.pagesScanned === 1 ? "" : "s"}.
         </p>
         <ul className="mt-4 flex flex-wrap gap-2 text-sm">
@@ -69,10 +71,10 @@ function Stat({ value, label, tone }: { value: number; label: string; tone: "red
 
 // Google's Core Web Vitals thresholds (good / poor).
 export const VITALS = [
-  { key: "lcp", label: "Largest paint (LCP)", good: 2500, poor: 4000, fmt: (v: number) => `${(v / 1000).toFixed(1)} s`, hint: "When the main content appears" },
+  { key: "lcp", label: "Largest paint", good: 2500, poor: 4000, fmt: (v: number) => `${(v / 1000).toFixed(1)} s`, hint: "When the main content appears" },
   { key: "fcp", label: "First paint (FCP)", good: 1800, poor: 3000, fmt: (v: number) => `${(v / 1000).toFixed(1)} s`, hint: "When anything first appears" },
   { key: "ttfb", label: "Server response (TTFB)", good: 800, poor: 1800, fmt: (v: number) => `${(v / 1000).toFixed(2)} s`, hint: "How fast the server answers" },
-  { key: "cls", label: "Layout shift (CLS)", good: 0.1, poor: 0.25, fmt: (v: number) => v.toFixed(2), hint: "How much the page jumps" },
+  { key: "cls", label: "Layout shift", good: 0.1, poor: 0.25, fmt: (v: number) => v.toFixed(2), hint: "How much the page jumps" },
 ] as const;
 
 export const median = (xs: number[]) => {

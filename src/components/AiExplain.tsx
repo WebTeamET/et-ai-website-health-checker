@@ -3,6 +3,7 @@
 // "Explain this for my site" button on each finding. Calls Claude on the server
 // (POST /api/scans/[id]/explain); answers are cached per scan + finding.
 import { useState } from "react";
+import { SORRY } from "@/lib/messages";
 
 type State = { kind: "idle" } | { kind: "loading" } | { kind: "done"; text: string } | { kind: "error"; message: string };
 
@@ -18,9 +19,10 @@ export function AiExplain({ scanId, issueKey }: { scanId: string; issueKey: stri
         body: JSON.stringify({ key: issueKey }),
       });
       const data = await res.json().catch(() => ({}));
-      setState(res.ok ? { kind: "done", text: data.text } : { kind: "error", message: data.error ?? "The AI explanation failed." });
-    } catch {
-      setState({ kind: "error", message: "Couldn't reach the server. Please try again." });
+      setState(res.ok ? { kind: "done", text: data.text } : { kind: "error", message: data.error ?? SORRY });
+    } catch (err) {
+      console.error(err);
+      setState({ kind: "error", message: SORRY });
     }
   }
 

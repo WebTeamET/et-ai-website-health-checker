@@ -15,12 +15,12 @@
 import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import type { GroupedIssue } from "@/lib/group";
-import { groupIssues, sortGrouped } from "@/lib/group";
+import { groupIssues, sortGrouped, isCritical } from "@/lib/group";
 import { guidanceFor, plainTitle } from "@/lib/guidance";
 import { buildRoadmap, hoursFor, timeLabel, type Effort } from "@/lib/roadmap";
 import { byUrgency, roleOf, STATUS_NOTE, upgradeEffort, whyOf } from "@/lib/tech-advice";
 import { effortTime, scoreClimb, shortTime, type Climb } from "@/lib/fix-climb";
-import { scoreBand } from "@/lib/scoring";
+import { scoreBand, speedMeasured, verdict } from "@/lib/scoring";
 import { placeOf, SECTIONS, subLabel, type SectionId } from "@/lib/sections";
 import type { PublicScan, RealSpeedMetric, TechInfo } from "@/lib/types";
 import { median, overallHealth, VITALS } from "./HealthPanels";
@@ -29,6 +29,7 @@ import { sectionsFor } from "./ReportTabs";
 import type { View } from "./ReportViews";
 import { OrbitButton, useCountUp, useReveal } from "./ResultLook";
 import { SavePdfButton } from "./SavePdf";
+import { LeadGate } from "./LeadGate";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -100,7 +101,9 @@ function Meter({ value, tone, className = "" }: { value: number; tone: keyof typ
   );
 }
 
-export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; insights: Insights | null; openView: (v: View | null) => void }) {
+export function SimpleReport({ scan, insights, openView, onUnlock }: { scan: PublicScan; insights: Insights | null; openView: (v: View | null) => void; onUnlock: () => Promise<void> }) {
+  // Before the details form the server sends counts only: same layout, problem details held back.
+  const locked = scan.locked;
   const s = scan.summary!;
   const issues = useMemo(() => sortGrouped(groupIssues(scan.pages.flatMap((p) => p.issues))), [scan.pages]);
   const roadmap = useMemo(() => buildRoadmap(issues, insights?.site?.imports ?? {}, scan.brief), [issues, insights, scan.brief]);
@@ -119,27 +122,38 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
   };
 
   const health = overallHealth(scan);
-  const band = scoreBand(health);
   const shownHealth = useCountUp(health);
   // Counts use the same list as the category rows (every item to improve), so the numbers agree.
-  const critical = issues.filter((i) => severityOf(i) === "Critical").length;
+  const critical = locked?.critical ?? issues.filter(isCritical).length;
+  const total = locked?.total ?? issues.length;
+  const hasProblems = (locked?.total ?? problems.length) > 0;
+  const countOf = (id: SectionId) => (locked ? (locked.sections[id] ?? 0) : bySection[id].length);
+  const band = verdict(health, critical);
+  // The critical problems themselves, shown at the top. The preview's list is already critical-first.
+  const criticalList = locked
+    ? locked.top.slice(0, Math.min(critical, 3))
+    : issues.filter(isCritical).slice(0, 3).map((i) => ({ title: plainTitle(i.ruleId, i.title), why: guidanceFor(i.ruleId, i.category).consequence }));
   const speedKnown = scan.publicData?.realSpeed?.status === "ok";
+  // Areas we could not read get "Not measured", never a tick. The preview has no pages, so the server says.
+  const measured = (id: SectionId) =>
+    id === "performance" ? (locked?.speedMeasured ?? speedMeasured(scan)) : id !== "seo" || !s.scores || s.scores.seo !== undefined;
   // "No problems found" only where we really measured: not Performance without real-visitor speed data.
-  const clean = sections.filter((sec) => bySection[sec.id].length === 0 && (sec.id !== "performance" || speedKnown));
+  const clean = sections.filter((sec) => countOf(sec.id) === 0 && measured(sec.id) && (sec.id !== "performance" || speedKnown));
   const date = new Date(scan.finishedAt ?? scan.createdAt).toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
-  const [lead, accent] = HEADLINE[band.tone];
+  const [lead, accent] = critical ? ["Fix this first:", `${critical} critical ${critical === 1 ? "problem" : "problems"}`] : HEADLINE[band.tone];
   // Same list and hours as "Our team can fix these in approx. N hours", so every time on the page agrees.
   const climb = useMemo(() => scoreClimb(scan.pages, problems, health), [scan.pages, problems, health]);
-  const fixTime = hoursFor(problems);
+  const fixTime = locked?.fixHours ?? hoursFor(problems);
 
   // "Start here": the lowest-scoring scored category that has problems (ties: the earlier one).
   const startHere = sections
-    .map((sec) => ({ id: sec.id, score: scoreOf(sec.id), n: bySection[sec.id].length }))
+    .map((sec) => ({ id: sec.id, score: scoreOf(sec.id), n: countOf(sec.id) }))
     .filter((x) => x.score !== null && x.n > 0)
     .sort((a, b) => a.score! - b.score!)[0]?.id;
 
   const [open, setOpen] = useState<SectionId | null>(null);
   function goTo(id: SectionId) {
+    if (locked) return document.getElementById("r-unlock")?.scrollIntoView({ behavior: "smooth", block: "start" });
     setOpen(id);
     // Wait for the row to open, then bring it into view.
     setTimeout(() => document.getElementById(`cat-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
@@ -177,7 +191,13 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
           <Link href="/" className="btn rounded-full border border-line bg-white px-5 font-btn hover:border-ink">
             Test another site
           </Link>
-          <SavePdfButton scanId={scan.id} className="btn-gold rounded-full px-5 font-btn" />
+          {locked ? (
+            <button type="button" onClick={() => openView("pdf")} className="btn-gold rounded-full px-5 font-btn">
+              Save as PDF
+            </button>
+          ) : (
+            <SavePdfButton scanId={scan.id} className="btn-gold rounded-full px-5 font-btn" />
+          )}
         </div>
       </div>
 
@@ -188,15 +208,17 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
           <p className="font-mono text-xs text-muted">{date}</p>
         </div>
 
-        <div className="mt-6 grid items-end gap-8 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_auto]">
           <div className="max-w-[640px] min-w-0">
             <h2 id="r-result-title" className="text-[clamp(2.1rem,1.3rem+2.6vw,3.4rem)] leading-[1.02] font-extrabold tracking-[-0.05em] text-balance">
-              {lead} <span className="ec-hl">{accent}</span>
+              {lead} <span className={critical ? "ec-hl block w-fit" : "ec-hl"}>{accent}</span>
             </h2>
             <p className="mt-4 text-[16.5px] leading-[1.6] text-muted">
-              We checked {plural(s.pagesScanned, "page")} on {scan.viewports.join(" and ")} and found {plural(issues.length, "thing")} to improve
+              We checked {plural(s.pagesScanned, "page")} on {scan.viewports.join(" and ")} and found {plural(total, "thing")} to improve
               {critical > 0 ? `, ${critical} of them critical` : ""}.
             </p>
+            {/* Checks that didn't finish in time: say what is missing. */}
+            {scan.notChecked && <p className="mt-3 rounded-xl bg-gold-wash p-4 text-sm font-medium">{scan.notChecked.join(" ")}</p>}
             {clean.length > 0 && (
               <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
                 {clean.slice(0, 4).map((sec) => (
@@ -213,7 +235,7 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
 
           {/* Score and time side by side. The time block is the one gold fill on the page. */}
           {/* Two equal columns, so the score and time cards are always the same width. */}
-          <div className={`grid gap-3 ${problems.length > 0 ? "grid-cols-2 sm:w-[480px]" : "sm:w-[204px]"}`}>
+          <div className={`grid gap-3 ${hasProblems ? "grid-cols-2 sm:w-[480px]" : "sm:w-[204px]"}`}>
             <div className="ec-stat min-w-0 rounded-[22px] bg-white px-3 py-4 min-[380px]:px-4 sm:px-6 sm:py-5">
               <p className="font-mono text-[11px] tracking-[0.1em] text-muted uppercase">Health score</p>
               <HealthRing value={shownHealth} tone={band.tone} />
@@ -222,7 +244,7 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
                 {band.label}
               </p>
             </div>
-            {problems.length > 0 && (
+            {hasProblems && (
               <div className="ec-time relative flex min-w-0 flex-col overflow-hidden rounded-[22px] bg-gold/80 px-3 py-4 text-ink min-[380px]:px-4 sm:px-6 sm:py-5">
                 <p className="flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-[0.1em] uppercase">
                   <ClockIcon /> Time to fix
@@ -240,17 +262,33 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
           </div>
         </div>
 
+        {/* The critical problems side by side, across the full width, so none is squeezed beside the score. */}
+        {criticalList.length > 0 && (
+          <div className="mt-8">
+            <ul aria-label="Critical problems" className={`grid gap-3 ${criticalList.length === 3 ? "md:grid-cols-3" : criticalList.length === 2 ? "md:grid-cols-2" : ""}`}>
+              {criticalList.map((c) => (
+                <li key={c.title} className="rounded-[18px] border border-[#f6c9bb] border-t-4 border-t-[#c4161c] bg-white p-4 sm:p-5">
+                  <p className="font-mono text-[11px] font-semibold tracking-[0.1em] text-[#c4161c] uppercase">Critical</p>
+                  <p className="mt-2 text-[17px] leading-snug font-bold wrap-anywhere">{c.title}</p>
+                  <p className="mt-2 text-sm leading-[1.55] text-muted">{c.why}</p>
+                </li>
+              ))}
+            </ul>
+            {critical > criticalList.length && <p className="mt-3 text-sm font-medium text-muted">+ {critical - criticalList.length} more in the report below</p>}
+          </div>
+        )}
+
         <div className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-          {problems.length > 0 && <ScoreClimb climb={climb} />}
+          {!locked && problems.length > 0 && <ScoreClimb climb={climb} />}
 
           {/* Category ledger: numbered rows, the weakest one marked with a gold edge. Each row jumps to its details. */}
-          <div className={`ec-card rounded-[20px] bg-white p-2 sm:p-3 ${problems.length ? "" : "lg:col-span-2"}`}>
+          <div className={`ec-card rounded-[20px] bg-white p-2 sm:p-3 ${!locked && problems.length ? "" : "lg:col-span-2"}`}>
             <h3 id="r-areas-title" className="px-3 pt-3 pb-2 font-mono text-[11px] tracking-[0.1em] text-muted uppercase sm:px-4">
               Scores by category
             </h3>
             <ul aria-labelledby="r-areas-title">
               {sections.map((sec, n) => {
-                const list = bySection[sec.id];
+                const count = countOf(sec.id);
                 const score = scoreOf(sec.id);
                 const first = sec.id === startHere;
                 return (
@@ -269,8 +307,8 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
                           {first && <span className="font-mono text-[10.5px] font-semibold tracking-[0.1em] text-gold-text uppercase">Start here</span>}
                         </span>
                         <span className="block text-[13px] text-muted">
-                          {list.length ? `${list.length} to improve` : "Nothing to fix"}
-                          {score === null && list.length ? " · not scored" : ""}
+                          {count ? `${count} to improve` : measured(sec.id) ? "Nothing to fix" : "Not measured"}
+                          {score === null && count ? " · not scored" : ""}
                         </span>
                       </span>
                       <span className="flex items-center gap-2.5">
@@ -280,8 +318,8 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
                             <span className="sr-only"> out of 100</span>
                           </span>
                         ) : (
-                          <span className="w-9 text-right text-xl font-extrabold tabular-nums" style={{ color: list.length ? undefined : TONE_TEXT.good }}>
-                            {list.length ? list.length : <span aria-hidden="true">✓</span>}
+                          <span className="w-9 text-right text-xl font-extrabold tabular-nums" style={{ color: count || !measured(sec.id) ? undefined : TONE_TEXT.good }}>
+                            {count ? count : <span aria-hidden="true">{measured(sec.id) ? "✓" : "–"}</span>}
                           </span>
                         )}
                         <span aria-hidden="true" className="ec-arrow text-muted">→</span>
@@ -295,8 +333,39 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
         </div>
       </section>
 
+      {locked && (
+        <div id="r-unlock" className="scroll-mt-6 space-y-4">
+          {locked.top.length > 0 && (
+            <section aria-labelledby="r-top-title" className="rounded-[24px] border border-line bg-white p-6 sm:p-8">
+              <p className="ec-eyebrow">Action plan</p>
+              <h2 id="r-top-title" className="mt-4 text-[clamp(1.7rem,1.35rem+1.1vw,2.3rem)] leading-[1.1] font-extrabold tracking-[-0.04em]">
+                Fix these <span className="ec-hl">first</span>
+              </h2>
+              <ol className="mt-6 space-y-3">
+                {locked.top.map((t, n) => (
+                  <li key={t.title} className="flex gap-4 rounded-[18px] border border-[#ece4d2] bg-[#fffdf8] p-4 sm:p-5">
+                    <span aria-hidden="true" className="grid size-9 flex-none place-items-center rounded-full bg-gold text-[15px] font-bold text-ink">
+                      {n + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <h3 className="text-[18px] leading-snug font-bold wrap-anywhere">{t.title}</h3>
+                        {/* The list is critical-first, so the first `critical` rows are the critical ones. */}
+                        {n < critical && <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${SEVERITY_STYLE.Critical}`}>Critical</span>}
+                      </div>
+                      <p className="mt-1.5 text-[15px] leading-[1.6] text-muted">{t.why}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+          <LeadGate scanId={scan.id} onOpen={onUnlock} brief={scan.brief} nameKnown={locked.nameKnown} />
+        </div>
+      )}
+
       {/* 2 Action plan (design 7B, warm cream): one row per category, "today" → the fix → "after". */}
-      {problems.length > 0 && (
+      {!locked && problems.length > 0 && (
         <OutcomePlan
           rows={sections
             // Same fix list as "Time to fix" (not the "to check" items), so the row times add up to that total.
@@ -309,9 +378,10 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
       )}
 
       {/* 3 Speed in detail: our own measured load (always there), plus Google's real-visitor data when we have it. */}
-      <SpeedSection scan={scan} />
+      {!locked && <SpeedSection scan={scan} />}
 
       {/* 4 Categories: one list. Each row opens to its problems; the open row gets a gold edge and a cream tint. */}
+      {!locked && (
       <section aria-labelledby="r-cats-title" className="ec-reveal">
         <p data-r="label" className="ec-eyebrow">
           <span id="r-cats-title">Details by category</span>
@@ -321,7 +391,7 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
             const list = bySection[sec.id];
             const score = scoreOf(sec.id);
             const isOpen = open === sec.id;
-            const passed = sec.subs.filter((sub) => !list.some((i) => placeOf(i).sub === sub));
+            const passed = !measured(sec.id) ? [] : sec.subs.filter((sub) => !list.some((i) => placeOf(i).sub === sub));
             const name = nameOf(sec.id, sec.label);
             return (
               <section
@@ -350,15 +420,15 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
                     <p className="mt-0.5 text-[15px] text-muted">{sec.intro}</p>
                   </div>
                   <div className="flex items-center gap-3 sm:gap-4">
-                    <span className="hidden rounded-full border border-line px-3 py-1 text-xs sm:inline">{list.length ? `${list.length} to improve` : "All clear"}</span>
+                    <span className="hidden rounded-full border border-line px-3 py-1 text-xs sm:inline">{list.length ? `${list.length} to improve` : measured(sec.id) ? "All clear" : "Not measured"}</span>
                     {score !== null ? (
                       <span className="text-2xl font-extrabold tracking-[-0.03em] tabular-nums" style={{ color: TONE_TEXT[scoreBand(score).tone] }}>
                         {score}
                         <span className="sr-only"> out of 100</span>
                       </span>
                     ) : (
-                      <span aria-hidden="true" className="text-2xl font-extrabold tabular-nums" style={{ color: list.length ? undefined : TONE_TEXT.good }}>
-                        {list.length || "✓"}
+                      <span aria-hidden="true" className="text-2xl font-extrabold tabular-nums" style={{ color: list.length || !measured(sec.id) ? undefined : TONE_TEXT.good }}>
+                        {list.length || (measured(sec.id) ? "✓" : "–")}
                       </span>
                     )}
                     <span aria-hidden="true" className="grid size-9 flex-none place-items-center rounded-full border border-line bg-white">
@@ -392,15 +462,17 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
         </div>
       </section>
 
+      )}
+
       {/* 5 Broken links: one card per link, with what the error means and where it was found. */}
       {broken.length > 0 && <BrokenLinks links={broken} site={scan.site} />}
 
       {/* 6 Your site's technology: what it's built with, versions, upgrades and why, and how big the site is. */}
-      <TechSection scan={scan} />
+      {!locked && <TechSection scan={scan} />}
 
       {/* 7 Get help: dark card with a soft gold glow, like the Encircle site's closing call to action.
           Text on #111: white headings, #c9c6cf body (10:1), gold label text (8:1). */}
-      {problems.length > 0 && (
+      {hasProblems && (
         <section
           aria-labelledby="r-help-title"
           className="ec-reveal relative isolate overflow-hidden rounded-[28px] bg-[#111111] p-7 text-white shadow-[0_30px_60px_-30px_rgb(0_0_0/0.55)] sm:p-10 lg:px-12 lg:py-11"
@@ -422,7 +494,7 @@ export function SimpleReport({ scan, insights, openView }: { scan: PublicScan; i
               </h2>
               <p className="mt-3.5 text-[16px] leading-[1.65] text-[#c9c6cf]">
                 Tell us about your site and we&apos;ll send a clear fix plan. Our team can fix the issues in this report, most important first, in about{" "}
-                <strong className="font-semibold text-white">{timeLabel(hoursFor(problems)).replace(/^approx\. /, "")}</strong> of work.
+                <strong className="font-semibold text-white">{timeLabel(fixTime).replace(/^approx\. /, "")}</strong> of work.
               </p>
             </div>
             <OrbitButton gold onClick={() => openView("repair")}>
@@ -875,7 +947,7 @@ const OUTCOME: Record<SectionId, { title: string; after: string }> = {
   accessibility: { title: "Work for everyone", after: "Keyboard, screen reader and voice users can use every page, in line with WCAG 2.2 AA." },
   seo: { title: "Get found on Google", after: "Search engines read every page clearly and show it well in results." },
   security: { title: "Keep customer data safe", after: "Logins and form details are protected, and browsers block scripts you didn't approve." },
-  mobile: { title: "Smooth on every phone", after: "Text is easy to read, buttons are easy to tap, and no script errors break the journey." },
+  mobile: { title: "Easy to use", after: "Text is easy to read, buttons are easy to tap, and no script errors break the journey." },
   platform: { title: "Stay up to date", after: "Your platform is current and supported, with its known problems closed." },
 };
 
@@ -1047,7 +1119,7 @@ function TechSection({ scan }: { scan: PublicScan }) {
             <p className="font-mono text-[11px] tracking-[0.1em] text-muted uppercase">Pages on the site</p>
             <p className="mt-1 text-[56px] leading-none font-extrabold tracking-[-0.05em] tabular-nums">{total !== undefined ? total.toLocaleString("en-US") : "?"}</p>
             <p className="mt-2 text-sm text-muted">
-              {total !== undefined ? `Listed in the sitemap${updated ? `, last updated ${updated}` : ""}.` : "No sitemap found, so search engines find new pages more slowly."}
+              {total !== undefined ? `Listed in the sitemap${updated ? `, last updated ${updated}` : ""}.` : data?.sitemap ? "No sitemap found, so search engines find new pages more slowly." : "We couldn't check the sitemap."}
             </p>
           </div>
           <div className="border-t border-dashed border-line pt-5">

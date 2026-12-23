@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getChecklist, getScan } from "@/lib/store";
-import { hasAccess, nameKnown } from "@/lib/access";
+import { hasAccess, nameKnown, previewFor } from "@/lib/access";
 import { teamFixes } from "@/lib/fixes";
 import { checklistItems } from "@/lib/checklist";
 import { ToolNav } from "@/components/ToolNav";
@@ -30,7 +30,7 @@ async function Fixes({ params }: { params: PageProps<"/scans/[id]/fixes">["param
   const scan = await getScan(id);
   if (!scan || scan.status !== "done") notFound();
 
-  if (!(await hasAccess(scan))) return <LeadGatePage scanId={scan.id} site={scan.site} brief={scan.brief} nameKnown={await nameKnown()} />;
+  if (!(await hasAccess(scan))) return <LeadGatePage scanId={scan.id} site={scan.site} brief={scan.brief} nameKnown={await nameKnown()} preview={previewFor(scan)} />;
 
   const fixes = await teamFixes(scan.pages.flatMap((p) => p.issues));
   const items = checklistItems(scan).map((i) => ({ ...i, action: fixes?.[i.ruleId]?.action }));

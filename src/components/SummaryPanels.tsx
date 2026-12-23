@@ -8,7 +8,7 @@ import { ScoreRing } from "./ScoreRing";
 const SCORED: Domain[] = ["accessibility", "security", "errors", "seo"];
 
 const DOMAIN_HINT: Record<Domain, string> = {
-  accessibility: "WCAG 2.2 AA, desktop & mobile",
+  accessibility: "WCAG 2.2 AA, desktop",
   security: "HTTPS, headers, cookies, libraries",
   errors: "Crashes, broken files & links, speed",
   seo: "Titles, descriptions, indexing",

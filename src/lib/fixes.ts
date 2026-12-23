@@ -102,7 +102,7 @@ const RULES: Record<string, Fix> = {
     action: "Make interactive targets at least 24×24 CSS pixels, or leave enough space around them. 44×44 is a better goal for primary actions.",
     before: `.social a { width: 16px; height: 16px; }`,
     after: `.social a { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; }`,
-    verify: "Re-scan on the mobile view, then try tapping each control on a real phone.",
+    verify: "Re-scan, then try tapping each control on a real phone.",
   },
   "focus-visible": {
     action:

@@ -48,7 +48,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 /** Sections shown for this scan: no SEO on scans made before SEO checks; Platform only when one is detected. */
 export function sectionsFor(scan: PublicScan) {
   const platform = techOf(scan.publicData).find((t) => PLATFORMS.includes(t.name));
-  const hasSeo = scan.pages.some((p) => p.seo);
+  // The preview has no page details, so the SEO score also counts.
+  const hasSeo = scan.summary?.scores?.seo !== undefined || scan.pages.some((p) => p.seo);
   return { platform, sections: SECTIONS.filter((s) => (s.id !== "seo" || hasSeo) && (s.id !== "platform" || platform)) };
 }
 

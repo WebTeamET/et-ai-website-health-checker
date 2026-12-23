@@ -2,6 +2,7 @@
 
 // Contact form for a repair plan. The scan id travels with it, so Encircle sees the results.
 import { useState } from "react";
+import { SORRY, UserError, visitorMessage } from "@/lib/messages";
 
 const PRIVACY_URL = process.env.NEXT_PUBLIC_PRIVACY_URL;
 
@@ -22,11 +23,11 @@ export function RepairForm({ scanId, contactUrl, known }: { scanId: string; cont
         body: JSON.stringify(fields),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error);
+      if (!res.ok) throw new UserError(data.error ?? SORRY);
       setResult({ notified: data.notified === true });
     } catch (err) {
       // fetch itself throws TypeError when offline; its message isn't helpful to visitors.
-      setError((!(err instanceof TypeError) && err instanceof Error && err.message) || "We couldn't send your request. Please try again.");
+      setError(visitorMessage(err));
     } finally {
       setSending(false);
     }

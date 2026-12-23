@@ -1,6 +1,6 @@
 // What a repair request is about: the top fixes and rough effort for one scan.
 // Shared by the request page and the email to Encircle, so both show the same thing.
-import { groupIssues } from "./group";
+import { groupIssues, isCritical } from "./group";
 import { plainTitle } from "./guidance";
 import { buildRoadmap } from "./roadmap";
 import type { Scan } from "./types";
@@ -14,7 +14,8 @@ export interface RepairSummary {
 
 export function repairSummary(scan: Scan): RepairSummary {
   const r = buildRoadmap(groupIssues(scan.pages.flatMap((p) => p.issues)), {}, scan.brief);
-  const all = [...r.now, ...r.next, ...r.later];
+  // Critical problems first, so emails name them before anything else.
+  const all = [...r.now, ...r.next, ...r.later].sort((a, b) => Number(isCritical(b.issue)) - Number(isCritical(a.issue)));
   return {
     top: all.slice(0, 3).map((i) => plainTitle(i.issue.ruleId, i.issue.title)),
     total: all.length,

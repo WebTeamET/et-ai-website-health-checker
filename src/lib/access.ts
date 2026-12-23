@@ -1,13 +1,15 @@
-// The full report opens after a visitor gives their details (guided version, which asked its questions
-// first), or their details and a few answers (home page version). Until then the server sends only a preview, so the rest can't be
-// read from the page source or the API either.
+// The score and top problems are free. The full report opens after a visitor gives their details
+// (guided version) or their details and a few answers (home page version). Until then the server
+// sends only the preview, so the rest can't be read from the page source or the API either.
+import { placeOf } from "./sections";
 import { currentOwner, isOwner } from "./owner";
 import { blocksAction, GOALS } from "./brief";
 import { isAdmin } from "./admin";
 import { teamFixes } from "./fixes";
 import { guidanceFor, plainTitle } from "./guidance";
-import { countBy, groupIssues } from "./group";
-import { buildRoadmap } from "./roadmap";
+import { countBy, groupIssues, isCritical } from "./group";
+import { overallHealth, speedMeasured } from "./scoring";
+import { buildRoadmap, hoursFor } from "./roadmap";
 import { getLead, getScan, getVisitor, hasAccessRecord, publicScan } from "./store";
 import type { ContactDetails, PublicScan, Scan } from "./types";
 
@@ -38,7 +40,7 @@ export async function detailsPending(owner: string | null): Promise<(scan: Pick<
   return (scan) => isOwner(scan.owners, owner) && (scan.askDetails ? !given.has(scan.id) : !known);
 }
 
-/** What this browser's visitor told us before, to fill in the form for them. */
+/** What this browser's visitor told us before, to fill in later forms for them. */
 async function knownContact(owner: string): Promise<ContactDetails | undefined> {
   const visitor = await getVisitor(owner);
   const lead = visitor && (await getLead(visitor.leadId));
@@ -52,15 +54,27 @@ export async function nameKnown(): Promise<boolean> {
   return Boolean(visitor && (await getLead(visitor.leadId))?.name);
 }
 
+/** What everyone gets free: every problem ranked, and the top 3 with critical ones first. */
+function freeFindings(scan: Scan) {
+  const roadmap = buildRoadmap(groupIssues(scan.pages.flatMap((p) => p.issues)), {}, scan.brief);
+  const all = [...roadmap.now, ...roadmap.next, ...roadmap.later].map((r) => r.issue);
+  const first = [...all].sort((a, b) => Number(isCritical(b)) - Number(isCritical(a))); // stable: keeps the ranking
+  const top = first.slice(0, 3).map((i) => ({ title: plainTitle(i.ruleId, i.title), why: guidanceFor(i.ruleId, i.category).consequence }));
+  return { roadmap, all, critical: all.filter(isCritical).length, top };
+}
+
+/** Score and top problems, shown above the form on locked report pages. */
+export function previewFor(scan: Scan) {
+  const { critical, top } = freeFindings(scan);
+  return { health: overallHealth(scan), critical, top };
+}
+
 /** The scan as this visitor may see it: complete, or the free preview. */
 export async function scanForVisitor(scan: Scan): Promise<PublicScan> {
   const full = publicScan(scan);
-  // The person who started the scan gives or confirms their details first: no score or findings until then.
   const owner = await currentOwner();
-  if (owner && (await detailsPending(owner))(scan)) {
-    return { ...full, askContact: true, knownContact: await knownContact(owner), pages: [], journey: undefined, publicData: undefined, summary: undefined };
-  }
-
+  // The result is shown first; this only tells the page to offer the details popup afterwards.
+  const ask = owner !== null && (await detailsPending(owner))(scan) ? { askContact: true, knownContact: await knownContact(owner) } : {};
   if (await hasAccess(scan)) {
     const fixes = await teamFixes(scan.pages.flatMap((p) => p.issues));
     if (fixes) return { ...full, fixes };
@@ -68,23 +82,29 @@ export async function scanForVisitor(scan: Scan): Promise<PublicScan> {
     return { ...full, knownContact: owner ? await knownContact(owner) : undefined, pages: scan.pages.map((p) => ({ ...p, issues: p.issues.map((i) => ({ ...i, helpUrl: undefined })) })) };
   }
 
-  const roadmap = buildRoadmap(groupIssues(scan.pages.flatMap((p) => p.issues)), {}, scan.brief);
-  const all = [...roadmap.now, ...roadmap.next, ...roadmap.later].map((r) => r.issue);
+  const { roadmap, all, critical, top } = freeFindings(scan);
   const goal = scan.brief && GOALS[scan.brief.goal];
   return {
     ...full,
+    ...ask,
     pages: [], // findings, code samples and fixes stay on the server
     journey: undefined,
     publicData: full.publicData && { ...full.publicData, sitemap: full.publicData.sitemap && { ...full.publicData.sitemap, urls: undefined } },
     locked: {
+      critical,
       nameKnown: await nameKnown(),
-      urgency: countBy(all, (i) => i.releaseGroup),
+      // Critical ones count as "Fix now", so the chart agrees with the headline.
+      urgency: countBy(all, (i) => (isCritical(i) ? "blocker" : i.releaseGroup)),
       areas: countBy(all, (i) => i.domain ?? "accessibility"),
       total: all.length,
       goalCount: goal && all.filter(goal.matches).length,
       actionCount: all.filter((i) => blocksAction(i, scan.brief)).length,
       urgent: goal && all.filter((i) => i.releaseGroup === "blocker" && !goal.matches(i)).length,
-      top: all.slice(0, 3).map((i) => ({ title: plainTitle(i.ruleId, i.title), why: guidanceFor(i.ruleId, i.category).consequence })),
+      top,
+      // Counts and time only, so the preview can use the same layout as the full report.
+      sections: countBy(all, (i) => placeOf(i).section),
+      fixHours: hoursFor(all),
+      speedMeasured: speedMeasured(scan),
       hours: [Math.round(roadmap.hours[0]), Math.round(roadmap.hours[1])],
     },
   };

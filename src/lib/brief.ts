@@ -1,10 +1,10 @@
-// The guided version's five questions, and what each answer changes. Every answer does
+// The guided version's four questions, and what each answer changes. Every answer does
 // something: which problems come first, how much is scanned, and what can stop visitors.
 // Keep the ids: saved scans refer to them.
 import type { GroupedIssue } from "./group";
 import type { Domain, IssueCategory, ScanBrief, ScanMode, Viewport } from "./types";
 
-export type BriefAnswers = ScanBrief & { pages: string; device: string };
+export type BriefAnswers = ScanBrief & { pages: string };
 
 export const BRIEF_QUESTIONS: { id: keyof BriefAnswers; title: string; why: string; options: [id: string, label: string][] }[] = [
   {
@@ -43,16 +43,6 @@ export const BRIEF_QUESTIONS: { id: keyof BriefAnswers; title: string; why: stri
     ],
   },
   {
-    id: "device",
-    title: "What do your visitors use most?",
-    why: "We test on the screens your visitors use.",
-    options: [
-      ["both", "Phone and computer"],
-      ["mobile", "Mostly phone"],
-      ["desktop", "Mostly computer"],
-    ],
-  },
-  {
     id: "action",
     title: "What should visitors do on your website?",
     why: "We show what can stop them from doing it.",
@@ -80,7 +70,7 @@ export function readBrief(input: unknown): ScanBrief | undefined {
 export const scanSettings = (a: BriefAnswers): { mode: ScanMode; maxPages: number; viewports: Viewport[] } => ({
   mode: a.pages === "1" ? "single" : "site",
   maxPages: Number(a.pages),
-  viewports: a.device === "both" ? ["desktop", "mobile"] : [a.device as Viewport],
+  viewports: ["desktop"], // scans are desktop only for now (see store.ts)
 });
 
 type Where = Pick<GroupedIssue, "domain" | "category">;

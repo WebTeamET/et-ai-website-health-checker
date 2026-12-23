@@ -5,6 +5,7 @@
 import { useState } from "react";
 import type { Scan } from "@/lib/types";
 import type { Insights } from "./Insights";
+import { SORRY } from "@/lib/messages";
 
 type State = { kind: "idle" } | { kind: "sending" } | { kind: "done"; sent: boolean; watching: boolean; pendingConfirm: boolean; email: string } | { kind: "error"; message: string };
 
@@ -28,10 +29,10 @@ export function EmailReport({ scan, insights, onChange }: { scan: Scan; insights
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, name, watch, contactOk }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setState({ kind: "error", message: data.error ?? "Something went wrong. Please try again." });
+    }).catch((err) => (console.error(err), null));
+    const data = (await res?.json().catch(() => null)) ?? {};
+    if (!res?.ok) {
+      setState({ kind: "error", message: data.error ?? SORRY });
       return;
     }
     setState({ kind: "done", sent: data.sent, watching: data.watching, pendingConfirm: !!data.pendingConfirm, email });

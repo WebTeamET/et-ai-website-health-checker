@@ -2,6 +2,7 @@
 
 // Add up to 2 competitors to an existing scan, from the Compare tab.
 import { useState } from "react";
+import { SORRY, UserError, visitorMessage } from "@/lib/messages";
 
 export function AddCompetitors({ scanId, slots, onAdded, empty, compact }: { scanId: string; slots: number; onAdded: () => void; empty: boolean; /** Side panel: leave out the explainer boxes. */ compact?: boolean }) {
   const [values, setValues] = useState<string[]>(Array(slots).fill(""));
@@ -20,11 +21,11 @@ export function AddCompetitors({ scanId, slots, onAdded, empty, compact }: { sca
         body: JSON.stringify({ competitors: values }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? "Couldn't add competitors.");
+      if (!res.ok) throw new UserError(data.error ?? SORRY);
       setValues(Array(slots).fill(""));
       onAdded();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(visitorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -50,7 +51,7 @@ export function AddCompetitors({ scanId, slots, onAdded, empty, compact }: { sca
         {empty ? "Compare with your competitors" : "Add another competitor"}
       </h2>
       <p className="text-sm text-muted">
-        {empty ? "Add up to 2 competitor websites. They're scanned now; results appear here in about a minute." : "You can compare up to 2 competitors."}
+        {empty ? "Add up to 2 competitor websites. They're scanned now; results appear here in a few minutes." : "You can compare up to 2 competitors."}
       </p>
       <form onSubmit={submit} noValidate className="mt-4 flex flex-col gap-2 @xl:flex-row">
         {values.map((v, i) => (

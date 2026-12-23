@@ -7,6 +7,7 @@
 // Then shows the real numbers for the last 28 days.
 import { useState } from "react";
 import type { DataImport, SiteView } from "@/lib/types";
+import { SORRY } from "@/lib/messages";
 
 const fmt = (n: number | undefined) => (n === undefined ? "—" : Math.round(n).toLocaleString());
 
@@ -32,22 +33,22 @@ export function GoogleConnect({ site, onChange }: { site: SiteView; onChange: ()
   async function startVerify() {
     const { ok, data } = await post("start", "verify", { action: "start" });
     if (ok) setTag(data.tag);
-    else setMessage({ ok: false, text: data.error ?? "Something went wrong." });
+    else setMessage({ ok: false, text: data.error ?? SORRY });
   }
   async function checkVerify() {
     const { ok, data } = await post("check", "verify", { action: "check" });
-    setMessage({ ok, text: ok ? "Verified. You can remove the tag later, but keep it if you want to reconnect." : data.error });
+    setMessage({ ok, text: ok ? "Verified. You can remove the tag later, but keep it if you want to reconnect." : (data.error ?? SORRY) });
     if (ok) onChange();
   }
   async function connect(e: React.FormEvent) {
     e.preventDefault();
     const { ok, data } = await post("connect", "google", { ga4PropertyId: propertyId.trim() || undefined, gsc });
-    setMessage({ ok, text: ok ? "Connected. Real numbers are below." : (data.error ?? data.errors?.join(" ") ?? "Connection failed.") });
+    setMessage({ ok, text: ok ? "Connected. Real numbers are below." : (data.error ?? data.errors?.join(" ") ?? SORRY) });
     onChange();
   }
   async function refresh() {
     const { ok, data } = await post("sync", "google", { action: "sync" });
-    setMessage({ ok, text: ok ? "Updated with the latest numbers." : (data.error ?? data.errors?.join(" ")) });
+    setMessage({ ok, text: ok ? "Updated with the latest numbers." : (data.error ?? data.errors?.join(" ") ?? SORRY) });
     onChange();
   }
   async function disconnect() {
@@ -60,8 +61,7 @@ export function GoogleConnect({ site, onChange }: { site: SiteView; onChange: ()
       <div className="tile rounded-2xl p-5 text-sm text-muted">
         <p className="font-medium text-ink">Connect Google Analytics &amp; Search Console</p>
         <p className="mt-1">
-          Not switched on for this server yet. (Developer note: set GOOGLE_SERVICE_ACCOUNT_JSON, see the README.) You can still upload CSV
-          exports below.
+          This connection isn&apos;t available yet. You can still upload your exported files below.
         </p>
       </div>
     );

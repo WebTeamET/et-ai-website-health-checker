@@ -14,11 +14,11 @@ const LEVEL_STYLE: Record<Level, string> = {
 
 // The scan, step by step.
 const FLOW = [
-  { title: "You enter a URL", text: "Choose one page or up to 10 linked pages, desktop and/or mobile, and optional competitors." },
+  { title: "You enter a URL", text: "Choose one page or up to 10 linked pages, and optional competitors." },
   { title: "Safety check", text: "We block private/internal addresses and only allow public http(s) sites. Scans are rate-limited." },
   { title: "Queued", text: "The web app saves the job. A separate scanner process picks it up, so the website stays fast." },
-  { title: "Real browser visit", text: "Chrome opens each page like a visitor (desktop 1280px, iPhone 13). Business pages (contact, services, pricing) are visited first." },
-  { title: "Checks run", text: "Accessibility, security, errors and journey checks run on the same page load: about 2–5 seconds a page." },
+  { title: "Real browser visit", text: "Chrome opens each page like a visitor on a desktop screen (1280px wide). Business pages (contact, services, pricing) are visited first." },
+  { title: "Checks run", text: "Accessibility, security, errors and journey checks run on the same page load." },
   { title: "Scored and grouped", text: "The same issue on many pages becomes one finding. Only confirmed errors affect the scores." },
   { title: "Report", text: "Scores, launch blockers, a ranked roadmap, and why each problem matters. Ask the AI to explain any finding for your platform." },
   { title: "Share and track", text: "Answer 3 quick questions to open the full report. Then email yourself the report, share a fix checklist with your team, compare with competitors, and opt in to monthly re-scans that email you what changed." },
@@ -71,7 +71,7 @@ const AREAS: { id: string; title: string; scored: string; intro: string; checks:
   },
   {
     id: "errors",
-    title: "Critical errors",
+    title: "Page errors",
     scored: "Scored",
     intro: "Collected while the page loads, so they add almost no time.",
     checks: [
@@ -111,7 +111,7 @@ const AREAS: { id: string; title: string; scored: string; intro: string; checks:
       "Reads each page like a first-time customer. Results are observed usability concerns: we never claim lost sales without your analytics data.",
     checks: [
       { name: "No next step", how: "Important pages (service, product, pricing) with no clear call to action.", level: "Observed" },
-      { name: "Call to action below the fold", how: "Main button not visible on the first screen (checked on mobile too).", level: "Observed" },
+      { name: "Call to action below the fold", how: "Main button not visible on the first screen.", level: "Observed" },
       { name: "Long forms", how: "Counts visible fields: over 6 is a concern, over 10 serious.", level: "Observed" },
       { name: "Contact hard to find", how: "No contact link in the header and no clickable phone/email on the home page.", level: "Observed" },
       { name: "Clicks to enquire", how: "Counts clicks from the start page to a contact, booking or checkout page.", level: "Observed" },

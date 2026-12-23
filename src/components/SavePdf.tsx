@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SORRY } from "@/lib/messages";
 
 /** Downloads the report as a PDF file. Takes a few seconds, so callers show `busy`. */
 export function useSavePdf(scanId: string) {
@@ -24,7 +25,7 @@ export function useSavePdf(scanId: string) {
       setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // some browsers read it a little later
       setSaved(true);
     } else {
-      setError((await res?.json().catch(() => null))?.error ?? "No connection. Please try again.");
+      setError((await res?.json().catch(() => null))?.error ?? (res ? SORRY : "No connection. Please try again."));
     }
     setBusy(false);
   }

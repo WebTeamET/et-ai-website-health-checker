@@ -3,31 +3,44 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { PublicScan, Scan, ScanErrorCode } from "@/lib/types";
+import { overallHealth } from "./HealthPanels";
 import { LeadGatePage } from "./LeadGate";
-import { ScanContact } from "./ScanContact";
 import { ScanResults } from "./ScanResults";
 import { FixesProvider, TeamNote } from "./Team";
 
 const POLL_MS = 2000;
 
 /** Loads a scan and polls it until it finishes. */
+const STALL_MS = 30_000;
+const REQUEST_MS = 20_000;
+const SLOW_MS = 4 * 60_000; // longer than a normal scan, so say so
+
 export function useScan(id: string, initial: PublicScan | null = null) {
   const [scan, setScan] = useState(initial);
   const [missing, setMissing] = useState(false);
+  const [stalled, setStalled] = useState(false); // nothing has arrived for too long
+  const [attempt, setAttempt] = useState(0);
   const finished = missing || scan?.status === "done" || scan?.status === "failed";
   const loaded = scan !== null;
 
   useEffect(() => {
     if (finished) return;
     let stop = false;
+    let asking = false; // never stack requests on a slow server
+    // "Loading report…" must not stay for ever: after this, say so and offer to try again.
+    const giveUp = loaded ? undefined : setTimeout(() => setStalled(true), STALL_MS);
     const tick = async () => {
+      if (asking) return;
+      asking = true;
       try {
-        const res = await fetch(`/api/scans/${encodeURIComponent(id)}`, { cache: "no-store" });
+        const res = await fetch(`/api/scans/${encodeURIComponent(id)}`, { cache: "no-store", signal: AbortSignal.timeout(REQUEST_MS) });
         if (stop) return;
         if (res.ok) setScan(await res.json());
         else if (res.status === 404) setMissing(true);
       } catch {
-        /* network blip: try again next tick */
+        /* network blip or slow reply: try again next tick */
+      } finally {
+        asking = false;
       }
     };
     if (!loaded) tick(); // nothing to show yet: don't wait for the first interval
@@ -35,8 +48,14 @@ export function useScan(id: string, initial: PublicScan | null = null) {
     return () => {
       stop = true;
       clearInterval(timer);
+      clearTimeout(giveUp);
     };
-  }, [id, finished, loaded]);
+  }, [id, finished, loaded, attempt]);
+
+  const retry = () => {
+    setStalled(false);
+    setAttempt((n) => n + 1);
+  };
 
   /** Fetch again: the full report once it has been unlocked. */
   const reload = async () => {
@@ -45,7 +64,7 @@ export function useScan(id: string, initial: PublicScan | null = null) {
     setScan(await res.json());
   };
 
-  return { scan, missing, reload };
+  return { scan, missing, stalled: stalled && !loaded, retry, reload };
 }
 
 /** Full results page: shows each stage, then the complete report. */
@@ -53,14 +72,7 @@ export function ScanView({ initial }: { initial: PublicScan }) {
   const scan = useScan(initial.id, initial).scan ?? initial;
   if (scan.status === "failed") return <ScanFailed scan={scan} />;
   if (scan.status !== "done") return <Progress scan={scan} />;
-  if (scan.askContact) {
-    return (
-      <div className="mt-8 flex justify-center">
-        <ScanContact scanId={scan.id} known={scan.knownContact} onSaved={async () => window.location.reload()} />
-      </div>
-    );
-  }
-  if (scan.locked) return <LeadGatePage scanId={scan.id} site={scan.site} brief={scan.brief} nameKnown={scan.locked?.nameKnown} />;
+  if (scan.locked) return <LeadGatePage scanId={scan.id} site={scan.site} brief={scan.brief} nameKnown={scan.locked.nameKnown} notChecked={scan.notChecked} preview={{ health: overallHealth(scan), critical: scan.locked.critical, top: scan.locked.top }} />;
   return (
     <FixesProvider value={scan.fixes}>
       {scan.fixes && (
@@ -78,6 +90,12 @@ export function Progress({ scan, inPanel }: { scan: Scan; inPanel?: boolean }) {
   const Heading = inPanel ? "h2" : "h1";
   const { pagesDone, pagesTotal } = scan.progress;
   const queued = scan.status === "queued";
+  const [slow, setSlow] = useState(false);
+  // Counted from when the scan was asked for (queue included), so a refresh doesn't restart the clock.
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), Math.max(0, Date.parse(scan.createdAt) + SLOW_MS - Date.now()));
+    return () => clearTimeout(t);
+  }, [scan.createdAt]);
   const opened = pagesDone > 0;
   const pagesRead = pagesTotal > 0 && pagesDone >= pagesTotal;
   const pageNote = pagesTotal > 1 ? `page ${Math.min(pagesDone + 1, pagesTotal)} of ${pagesTotal}` : "your page";
@@ -87,14 +105,22 @@ export function Progress({ scan, inPanel }: { scan: Scan; inPanel?: boolean }) {
     { label: "Opening your website", status: opened ? "done" : queued ? "pending" : "running", note: queued ? "Waiting for the scanner" : opened ? `${pagesTotal > 1 ? `${pagesTotal} pages found` : "Page loaded"}` : "Loading the first page" },
     area("Checking speed", "Google real-visitor data"),
     area("Checking broken links", "Links, images and files"),
-    area("Checking accessibility", "WCAG 2.2 AA with axe-core"),
-    area("Checking SEO", "Titles, descriptions and indexing"),
-    area("Checking security", "HTTPS, certificate and headers"),
-    area("Checking mobile", "Viewport, text and tap targets"),
+    area("Checking accessibility", "Can everyone use it?"),
+    area("Checking Google search basics", "Page titles and descriptions"),
+    area("Checking security", "Secure connection and settings"),
+    area("Checking ease of use", "Easy to read and click"),
     area("Checking your platform", "WordPress, Shopify, Next.js and more"),
     { label: "Building your report", status: pagesRead ? "running" : "pending" },
   ];
   const done = steps.filter((s) => s.status === "done").length;
+  // Past the usual time: what is ready and what is still missing, in plain words.
+  const state = queued
+    ? "Your check is still waiting in line, so nothing is ready yet. Still to come: all the checks and your report."
+    : pagesRead
+      ? `Ready: ${pagesTotal === 1 ? "your page is" : `all ${pagesTotal} pages are`} checked. Still waiting: your report.`
+      : pagesDone > 0
+        ? `Ready: ${pagesDone} of ${pagesTotal} pages checked. Still waiting: the other ${pagesTotal - pagesDone} and your report.`
+        : "Nothing is ready yet. Still waiting: your first page, then your report.";
 
   return (
     <div className="@container rounded-[20px] border border-[#f1dfb5] bg-linear-to-b from-[#fffaf0] to-white p-6 text-left sm:px-7">
@@ -116,7 +142,17 @@ export function Progress({ scan, inPanel }: { scan: Scan; inPanel?: boolean }) {
           </li>
         ))}
       </ul>
-      <p className="mt-5 text-xs text-muted">Most scans finish in about a minute. You can leave and come back.</p>
+      {slow ? (
+        <p role="alert" className="mt-5 rounded-xl bg-gold-wash p-4 text-sm font-medium">
+          This is taking longer than usual. {state} You can come back to this page later, or{" "}
+          <Link href="/" className="underline underline-offset-4">
+            start a new check
+          </Link>
+          .
+        </p>
+      ) : (
+        <p className="mt-5 text-xs text-muted">Once your check starts it usually takes up to 4 minutes. Waiting in line adds to that. You can leave and come back.</p>
+      )}
     </div>
   );
 }
@@ -151,7 +187,7 @@ const FAILURE_HELP: Record<ScanErrorCode, { title: string; steps: string[] }> = 
   dns: { title: "We couldn't find this domain", steps: ["Check the spelling of the address, including .com / .in."] },
   timeout: {
     title: "The page took too long to load",
-    steps: ["It didn't finish loading within 30 seconds. Check the site loads normally, then try again. Very slow sites can also be a finding in themselves."],
+    steps: ["It didn't finish loading in time. Check the site loads normally, then try again. Very slow sites can also be a finding in themselves."],
   },
   http: {
     title: "The site refused the request",

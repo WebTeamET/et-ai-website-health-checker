@@ -77,7 +77,10 @@ async function accessToken(): Promise<string> {
   });
   if (!res.ok) {
     console.error("[google] token exchange failed", res.status, await res.text().catch(() => ""));
-    throw new GoogleError("auth", "We couldn't sign in to Google with the server's service account.");
+    {
+    console.error("[google] Service account sign-in failed", res.status);
+    throw new GoogleError("auth", "We couldn't connect to Google. Please try again later.");
+  }
   }
   const json = (await res.json()) as { access_token: string; expires_in: number };
   token = { value: json.access_token, expires: Date.now() + json.expires_in * 1000 };

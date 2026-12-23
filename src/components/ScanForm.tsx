@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { OrbitButton } from "./ResultLook";
 import type { ContactDetails, ScanBrief, ScanMode, Viewport } from "@/lib/types";
+import { SORRY, UserError, visitorMessage } from "@/lib/messages";
 
 export async function startScan(input: {
   url: string;
@@ -17,9 +18,13 @@ export async function startScan(input: {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? "Something went wrong. Please try again.");
+  }).catch((err) => (console.error(err), null));
+  if (!res) throw new UserError("We couldn't reach our server. Please check your connection and try again.");
+  const data = await res.json().catch((err) => (console.error(err), {}));
+  if (!res.ok || !data.id) {
+    if (!data.error) console.error("Scan request failed", res.status);
+    throw new UserError(data.error ?? SORRY);
+  }
   return data.id as string;
 }
 
@@ -43,7 +48,7 @@ export function ScanForm({
   // Whole site by default: the journey check needs more than one page.
   const [mode, setMode] = useState<ScanMode>("site");
   const [maxPages, setMaxPages] = useState(5);
-  const [viewports] = useState<Viewport[]>(["desktop", "mobile"]);
+  const [viewports] = useState<Viewport[]>(["desktop"]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -64,7 +69,7 @@ export function ScanForm({
       });
       onStarted(id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(visitorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -111,7 +116,7 @@ export function ScanForm({
         </div>
         </fieldset>
         <p id="url-hint" className="mt-4 text-xs font-medium tracking-[0.14em] text-muted uppercase">
-          Takes about a minute · Public pages only
+          Up to about 4 minutes once started, longer if there is a queue · Public pages only
         </p>
         {error && (
           <p id="url-error" role="alert" className="mt-2 text-sm font-medium text-red-700">

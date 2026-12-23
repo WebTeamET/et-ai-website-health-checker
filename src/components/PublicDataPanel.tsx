@@ -8,9 +8,9 @@ const RATING: Record<RealSpeedMetric["rating"], { label: string; cls: string }> 
 };
 
 const METRICS = [
-  { key: "lcp", label: "Main content shows (LCP)", fmt: (v: number) => `${(v / 1000).toFixed(1)} s` },
-  { key: "inp", label: "Responds to taps (INP)", fmt: (v: number) => `${Math.round(v)} ms` },
-  { key: "cls", label: "Layout stability (CLS)", fmt: (v: number) => v.toFixed(2) },
+  { key: "lcp", label: "Main content shows", fmt: (v: number) => `${(v / 1000).toFixed(1)} s` },
+  { key: "inp", label: "Responds to taps", fmt: (v: number) => `${Math.round(v)} ms` },
+  { key: "cls", label: "Layout stability", fmt: (v: number) => v.toFixed(2) },
   { key: "ttfb", label: "Server response (TTFB)", fmt: (v: number) => `${(v / 1000).toFixed(2)} s` },
 ] as const;
 

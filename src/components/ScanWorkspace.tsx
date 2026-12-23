@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { PublicScan } from "@/lib/types";
+import { LoadingReport } from "./LoadingReport";
 import { QuickReport } from "./QuickReport";
 import { ResultBackdrop } from "./ResultLook";
 import { ScanContact } from "./ScanContact";
@@ -15,7 +16,7 @@ import { FixesProvider, TeamNote } from "./Team";
 import { Progress, ScanFailed, useScan } from "./ScanView";
 import { markShown, markStarted, refreshedAfterResult } from "@/lib/tab-scan";
 
-const ASK_AFTER_MS = 6000;
+const ASK_AFTER_MS = 6000; // time to read the result before the popup opens
 
 /** Full width: what was asked on the left and the report on the right, starting at the same height. Used by both versions. */
 export const SPLIT = "mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] xl:gap-8";
@@ -43,7 +44,7 @@ export function Workspace({ scanId, view = null }: { scanId: string | null; view
   // address stays in the box, the button reads "Checking…", a gold line sweeps the screen and the two
   // cards give way to the checklist. The report layout (form and page list on the left) comes with the result.
   const resultReady = Boolean(
-    shown && shown.id === scanId && (shown.status === "failed" || (shown.status === "done" && !shown.askContact)),
+    shown && shown.id === scanId && (shown.status === "failed" || shown.status === "done"),
   );
   if (!open || !resultReady) {
     // Lock the form only while a scan is really queued or running (SidePanel reports it), not just because
@@ -66,7 +67,7 @@ export function Workspace({ scanId, view = null }: { scanId: string | null; view
             How healthy is your <span className="ec-gold">website</span>?
           </h1>
           <p className="ec-rise mx-auto mt-5 max-w-[560px] text-[17px] leading-[1.6] text-muted [animation-delay:.12s]">
-            Check speed, broken links, accessibility, SEO, security and mobile in one easy-to-read report, with clear steps to fix what matters.
+            Check speed, broken links, accessibility, SEO, security and ease of use in one easy-to-read report, with clear steps to fix what matters.
           </p>
           <div className="ec-rise mt-9 [animation-delay:.24s]">
             <ScanForm variant="hero" onStarted={onStarted} scanning={running} scanUrl={shown?.id === scanId ? shown?.url : undefined} />
@@ -74,9 +75,9 @@ export function Workspace({ scanId, view = null }: { scanId: string | null; view
         </section>
 
         {open && scanId ? (
-          // The checklist (or the contact popup / failure message) where the cards were.
+          // The checklist (or the failure message) where the cards were.
           <div className="mx-auto -mt-4 max-w-[640px] px-5 pb-10">
-            <SidePanel key={scanId} id={scanId} view={view} takeFocus={scanId === startedId} onScan={onStarted} onRunning={setScanning} onUpdate={setShown} />
+            <SidePanel key={scanId} id={scanId} view={view} takeFocus={scanId === startedId} onRunning={setScanning} onUpdate={setShown} />
           </div>
         ) : (
           /* What you get (true for this tool, per the spec comparison). */
@@ -109,33 +110,29 @@ export function Workspace({ scanId, view = null }: { scanId: string | null; view
         Website Health Check
       </h1>
       <ResultBackdrop />
-      {scanId && <SidePanel key={scanId} id={scanId} view={view} takeFocus={scanId === startedId} onScan={onStarted} onRunning={setScanning} onUpdate={setShown} />}
+      {scanId && <SidePanel key={scanId} id={scanId} view={view} takeFocus={scanId === startedId} onRunning={setScanning} onUpdate={setShown} />}
     </div>
   );
 }
 
-/** Progress, the details popup, then the report. Also used by the guided version. */
+/** Progress, the report, then the details popup. Also used by the guided version. */
 export function SidePanel({
   id,
   view,
   takeFocus,
-  onScan,
   onRunning,
   onUpdate,
 }: {
   id: string;
   view: string | null;
   takeFocus: boolean;
-  onScan: (id: string) => void;
   /** Told when the scan starts and stops running. */
   onRunning?: (running: boolean) => void;
   /** Gets the scan each time it's loaded. */
   onUpdate?: (scan: PublicScan) => void;
 }) {
-  const { scan, missing, reload } = useScan(id);
+  const { scan, missing, stalled, retry, reload } = useScan(id);
   const running = scan?.status === "queued" || scan?.status === "running";
-  // Visitors give or confirm their details partway through each scan (the server holds the result back too).
-  const mustAsk = Boolean(scan?.askContact) && scan?.status !== "failed";
   // A scan started here counts as running before its first update arrives.
   const busy = running || (!scan && !missing && takeFocus);
   useEffect(() => {
@@ -145,7 +142,7 @@ export function SidePanel({
   useEffect(() => {
     if (scan) onUpdate?.(scan);
   }, [scan, onUpdate]);
-  const resultShown = scan?.status === "failed" || (scan?.status === "done" && !mustAsk);
+  const resultShown = scan?.status === "failed" || scan?.status === "done";
   useEffect(() => {
     // Waits a moment so the Next.js router is ready to notice the address change.
     const t = setTimeout(() => {
@@ -156,16 +153,15 @@ export function SidePanel({
   useEffect(() => {
     if (resultShown) markShown(id);
   }, [id, resultShown]);
-  const half = !running || scan.progress.pagesDone >= scan.progress.pagesTotal / 2;
+  // The result comes first; the details popup opens a little later and can be closed.
+  const mustAsk = scan?.status === "done" && Boolean(scan.askContact);
   const [waited, setWaited] = useState(false);
-  const started = scan?.status === "running";
+  const [closed, setClosed] = useState(false);
   useEffect(() => {
-    if (!started) return;
-    // A one-page scan has no page count to go by, so also open after a few seconds.
+    if (!mustAsk) return;
     const t = setTimeout(() => setWaited(true), ASK_AFTER_MS);
     return () => clearTimeout(t);
-  }, [started]);
-  const ask = mustAsk && scan?.status !== "queued" && (half || waited);
+  }, [mustAsk]);
   const ref = useRef<HTMLElement>(null);
   const focusedRef = useRef(false); // once only: not again when coming back from the full report
 
@@ -195,7 +191,7 @@ export function SidePanel({
   return (
     <section ref={ref} tabIndex={-1} aria-label="Your report" className="min-w-0 scroll-mt-4 rounded-[18px] focus:outline-none focus-visible:shadow-none">
       <p role="status" className="sr-only">
-        {scan?.status === "done" && !mustAsk ? "Your report is ready." : ""}
+        {scan?.status === "done" ? "Your report is ready." : ""}
       </p>
       {missing ? (
         <div className="card p-7">
@@ -203,28 +199,9 @@ export function SidePanel({
           <p className="mt-1 text-muted">Run a new scan using the form.</p>
         </div>
       ) : !scan ? (
-        <p className="card p-7 text-muted">Loading report…</p>
+        <LoadingReport stalled={stalled} onRetry={retry} />
       ) : scan.status === "failed" ? (
         <ScanFailed scan={scan} inPanel />
-      ) : mustAsk ? (
-        // Same wrapper before and after the popup opens; tall enough for the popup on phones.
-        <div className={`relative ${ask ? "min-h-[640px] sm:min-h-[540px]" : ""}`}>
-          <div inert={ask} className={ask ? "pointer-events-none max-h-[560px] overflow-hidden rounded-[18px] blur-[6px] select-none" : ""}>
-            <Progress scan={scan} inPanel />
-          </div>
-          {ask && (
-            <div className="absolute inset-0 flex items-start justify-center p-4 pt-10 sm:pt-16">
-              <ScanContact
-                scanId={id}
-                known={scan.knownContact}
-                onSaved={async () => {
-                  await reload();
-                  ref.current?.focus({ preventScroll: true }); // the popup is gone: keep keyboard users in place
-                }}
-              />
-            </div>
-          )}
-        </div>
       ) : scan.status === "done" ? (
         <FixesProvider value={scan.fixes}>
           {scan.fixes && (
@@ -232,7 +209,12 @@ export function SidePanel({
               <TeamNote />
             </div>
           )}
-          <QuickReport scan={scan} view={view} onView={openView} onScan={onScan} onUnlock={reload} />
+          <QuickReport scan={scan} view={view} onView={openView} onUnlock={reload} />
+          {mustAsk && waited && !closed && (
+            <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/30 p-4 pt-16">
+              <ScanContact scanId={id} known={scan.knownContact} title="Get a copy of your result" onSaved={reload} onClose={() => setClosed(true)} />
+            </div>
+          )}
         </FixesProvider>
       ) : (
         <Progress scan={scan} inPanel />

@@ -6,7 +6,7 @@ import { isAdmin } from "@/lib/admin";
 import { assertSafeUrl, UnsafeUrlError } from "@/lib/url-safety";
 import { readBrief } from "@/lib/brief";
 import { readContact, saveContact } from "@/lib/contact";
-import { detailsPending, gateOn } from "@/lib/access";
+import { gateOn } from "@/lib/access";
 import { clientIp, scanLimited } from "@/lib/rate-limit";
 import type { ScanMode, Viewport } from "@/lib/types";
 import { runScansInBackground } from "@/lib/run-scans";
@@ -21,8 +21,7 @@ const MAX_COMPETITORS = 2;
 export async function GET() {
   const owner = await currentOwner();
   const mine = owner ? await listScans({ owner }) : [];
-  const pending = await detailsPending(owner);
-  return Response.json(mine.map((s) => publicScan(pending(s) ? { ...s, summary: undefined } : s)), { headers: { "Cache-Control": "no-store" } });
+  return Response.json(mine.map((s) => publicScan(s)), { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: NextRequest) {

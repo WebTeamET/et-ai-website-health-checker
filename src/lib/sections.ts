@@ -1,6 +1,6 @@
 // Report sections for the main report, following Encircle's checklist:
 // Performance · Broken links & crawl health · Accessibility · SEO & technical ·
-// Security · Mobile & UX · Platform. Presentation only: scoring still uses the
+// Security · Ease of use · Platform. Presentation only: scoring still uses the
 // five audit areas in rules.ts, so scores and history don't change.
 import type { Domain, IssueCategory } from "./types";
 import { CATEGORY_LABELS } from "./rules";
@@ -23,7 +23,7 @@ export const SECTIONS: ReportSection[] = [
   {
     id: "performance",
     label: "Performance",
-    intro: "How fast the pages load and become usable, on desktop and mobile.",
+    intro: "How fast the pages load and become usable.",
     subs: ["performance"],
     notYet: "Image formats and sizes, render-blocking files, fonts, caching and compression.",
   },
@@ -58,8 +58,8 @@ export const SECTIONS: ReportSection[] = [
   },
   {
     id: "mobile",
-    label: "Mobile & UX",
-    intro: "Reading and tapping on a phone, script errors, and where visitors may get stuck.",
+    label: "Ease of use",
+    intro: "Reading and clicking, script errors, and where visitors may get stuck.",
     subs: ["text-size", "tap-targets", "js-errors", "cta", "next-step", "forms-journey", "contact", "navigation"],
   },
   {

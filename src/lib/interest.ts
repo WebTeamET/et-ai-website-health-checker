@@ -8,7 +8,7 @@ const SECTIONS: Record<string, string> = {
   speed: "Speed",
   accessibility: "Accessibility",
   security: "Security",
-  errors: "Critical errors",
+  errors: "Page errors",
   compare: "Competitors",
 };
 

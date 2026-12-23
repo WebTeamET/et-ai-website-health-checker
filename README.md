@@ -1,6 +1,6 @@
 # Access Check by Encircle
 
-A free website health check. Enter a URL and it scans public pages in a real browser (desktop and mobile) and reports on four areas:
+A free website health check. Enter a URL and it scans public pages in a real browser (desktop screen) and reports on four areas:
 
 | Area | What it checks | Scored? |
 |---|---|---|
@@ -26,6 +26,10 @@ Every finding is shown as **evidence → likely consequence → recommended acti
 
 > Automated testing finds only part of accessibility issues. The tool never labels a site "fully compliant" and keeps confirmed issues separate from items that need a human review.
 
+## Search engines
+
+Pages are hidden from Google (`noindex`) unless `ALLOW_INDEXING=true` is set before the build. Set it on the live public site.
+
 ## Run it
 
 ```bash
@@ -47,7 +51,7 @@ On Vercel the web app runs the scans itself, after it has sent its response (`sr
 
 ```
 Browser ──► Next.js app (src/app)            Scanner worker (scanner/)
-            • POST /api/scans  → queues  ──►  • Playwright opens each page (desktop + mobile)
+            • POST /api/scans  → queues  ──►  • Playwright opens each page (desktop)      
             • GET  /api/scans/:id  ◄── reads  • axe-core WCAG 2.2 AA + keyboard check
             • results, report, dashboard      • passive security, errors, journey
                          ▲                    • scores, writes results

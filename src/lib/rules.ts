@@ -112,7 +112,7 @@ export const DOMAIN_CATEGORIES: Record<Domain, IssueCategory[]> = {
 export const DOMAIN_LABELS: Record<Domain, string> = {
   accessibility: "Accessibility",
   security: "Security",
-  errors: "Critical errors",
+  errors: "Page errors",
   seo: "Search (SEO)",
   journey: "Business journey",
 };

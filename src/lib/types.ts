@@ -204,6 +204,8 @@ export interface SeoFacts {
   /** Combined meta robots + X-Robots-Tag, lower case (e.g. "noindex, follow"). */
   robots?: string;
   h1Count: number;
+  /** Lighthouse's checks could not run, so this page gets no SEO score. */
+  unscored?: boolean;
   /** Lighthouse SEO audits with nothing to test on this page; left out of the score. */
   notApplicable?: string[];
   ogTitle?: string;
@@ -318,6 +320,10 @@ export interface Scan {
   pages: PageResult[];
   summary?: ScanSummary;
   engineVersion?: string;
+  /** What a finished scan had to leave out (time limit), in plain words. */
+  notChecked?: string[];
+  /** How many times a scanner has started this scan. */
+  attempts?: number;
   /** Scans started together (a site + its competitors) share a groupId. */
   groupId?: string;
   /** "competitor" scans are benchmarks; they never appear as the user's own site history. */
@@ -336,7 +342,7 @@ export interface Scan {
   owners?: string[];
   /** Missing = started from the normal form. */
   brief?: ScanBrief;
-  /** Started by a visitor: they confirm their details before seeing this result. Missing on older scans. */
+  /** Started by a visitor: the full report needs their details for this scan. Missing on older scans. */
   askDetails?: boolean;
 }
 
@@ -344,11 +350,11 @@ export interface Scan {
 export type PublicScan = Omit<Scan, "owners"> & {
   /** Only for signed-in staff: how to fix each finding, by rule. */
   fixes?: Record<string, Fix>;
-  /** This visitor started the scan and we don't know who they are yet: no results are included. */
+  /** We don't know this visitor yet: offer the details popup after showing the result. */
   askContact?: boolean;
   /** What this browser's own visitor told us last time, to fill in forms for them. */
   knownContact?: ContactDetails;
-  locked?: { /** They gave their name already: don't ask again. */ nameKnown?: boolean; /** Problem counts for the graphs. */ urgency: Partial<Record<ReleaseGroup, number>>; areas: Partial<Record<Domain, number>>; total: number; top: { title: string; why: string }[]; hours: [number, number]; /** Problems that affect the visitor's goal. */ goalCount?: number; /** Launch blockers outside that goal. */ urgent?: number; /** Problems that can stop visitors from doing what the owner wants. */ actionCount?: number };
+  locked?: { /** Critical problems found. */ critical: number; /** They gave their name already: don't ask again. */ nameKnown?: boolean; /** Problem counts for the graphs. */ urgency: Partial<Record<ReleaseGroup, number>>; areas: Partial<Record<Domain, number>>; total: number; top: { title: string; why: string }[]; hours: [number, number]; /** Problem counts by report category. */ sections: Partial<Record<string, number>>; /** Unrounded time to fix. */ fixHours: [number, number]; /** Some speed figure was read. */ speedMeasured?: boolean; /** Problems that affect the visitor's goal. */ goalCount?: number; /** Launch blockers outside that goal. */ urgent?: number; /** Problems that can stop visitors from doing what the owner wants. */ actionCount?: number };
 };
 
 // ---- Site context: optional data that refines the analysis --------------

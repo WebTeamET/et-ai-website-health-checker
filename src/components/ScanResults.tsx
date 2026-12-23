@@ -25,6 +25,7 @@ import { EmailReport } from "./EmailReport";
 import { ElementReport } from "./ElementReport";
 import { SeoPagesTable } from "./SeoPanel";
 import { CategoryBreakdown, HonestyNote, ManualChecklist, ReleasePanel, RepairCta, ScoreStrip } from "./SummaryPanels";
+import { visitorMessage } from "@/lib/messages";
 
 const TAB_IDS = ["overview", "roadmap", "accessibility", "security", "errors", "seo", "journey", "compare", "data"];
 
@@ -86,7 +87,7 @@ export function ScanResults({ scan }: { scan: Scan }) {
       const id = await startScan({ url: scan.url, mode: scan.mode, maxPages: scan.maxPages, viewports: scan.viewports });
       router.push(`/scans/${id}`);
     } catch (err) {
-      setRescanError(err instanceof Error ? err.message : String(err));
+      setRescanError(visitorMessage(err));
       setRescanning(false);
     }
   }

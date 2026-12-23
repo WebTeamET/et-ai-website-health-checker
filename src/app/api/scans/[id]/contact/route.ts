@@ -1,4 +1,4 @@
-// The details asked for in the popup partway through each scan, or when a shared report is opened.
+// The details asked for to open a full report (guided version, or a shared report).
 import { NextRequest } from "next/server";
 import { getScan } from "@/lib/store";
 import { detailsPending } from "@/lib/access";
@@ -6,6 +6,9 @@ import { readContact, saveContact } from "@/lib/contact";
 import { appUrl, EMAILS_PER_HOUR, leadNotifyEmail, sendEmail } from "@/lib/email";
 import { currentOwner, ensureOwner, isOwner } from "@/lib/owner";
 import { clientIp, rateLimited } from "@/lib/rate-limit";
+import { runScansInBackground } from "@/lib/run-scans";
+
+export const maxDuration = 300; // background work runs after the response
 
 export async function POST(req: NextRequest, ctx: RouteContext<"/api/scans/[id]/contact">) {
   const { id } = await ctx.params;
@@ -17,7 +20,10 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/scans/[id]/
   if (!scan) return Response.json({ error: "Scan not found." }, { status: 404 });
   const owner = await currentOwner();
   if (owner && isOwner(scan.owners, owner)) {
-    if ((await detailsPending(owner))(scan)) await saveContact(owner, scan, contact, ip);
+    if ((await detailsPending(owner))(scan)) {
+      await saveContact(owner, scan, contact, ip);
+      runScansInBackground(); // on Vercel, this sends the result email and team alert
+    }
     return Response.json({ ok: true });
   }
 

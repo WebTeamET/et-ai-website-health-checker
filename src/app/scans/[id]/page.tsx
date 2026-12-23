@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getScan } from "@/lib/store";
 import { scanForVisitor } from "@/lib/access";
+import { LoadingReport } from "@/components/LoadingReport";
 import { ScanView } from "@/components/ScanView";
 import { ToolNav } from "@/components/ToolNav";
 
@@ -13,7 +14,7 @@ export default function ScanPage({ params }: PageProps<"/scans/[id]">) {
     <div className="page-wide">
       <ToolNav />
       <div className="mt-8" />
-      <Suspense fallback={<p className="text-muted">Loading scan…</p>}>
+      <Suspense fallback={<LoadingReport />}>
         <ScanLoader params={params} />
       </Suspense>
     </div>

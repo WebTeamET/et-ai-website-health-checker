@@ -161,6 +161,7 @@ export async function scanPage(opened: OpenedPage, viewport: Viewport, fullCheck
     seo = await readSeo(page, opened.response).catch(() => undefined);
     if (seo) {
       const google = await lighthouseSeo(page, opened.response).catch((err) => {
+        seo!.unscored = true;
         console.warn("[scan] Lighthouse SEO checks failed:", err instanceof Error ? err.message : err);
         return { issues: [] as Omit<Issue, "id">[], notApplicable: [] as string[] };
       });

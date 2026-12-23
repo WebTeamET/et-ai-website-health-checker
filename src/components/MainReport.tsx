@@ -24,6 +24,7 @@ import { SavePdfButton, useSavePdf } from "./SavePdf";
 import { ageOf, techOf } from "./SiteInfo";
 import { startScan } from "./ScanForm";
 import type { View } from "./ReportViews";
+import { visitorMessage } from "@/lib/messages";
 
 // Shorter notes for the tiles (the screens' headers say more).
 const TILE_NOTE: Partial<Record<View, string>> = {
@@ -823,7 +824,7 @@ function RescanTool({
         }),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(visitorMessage(err));
       setBusy(false);
     }
   }

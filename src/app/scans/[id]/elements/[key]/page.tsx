@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getScan } from "@/lib/store";
-import { hasAccess, nameKnown } from "@/lib/access";
+import { hasAccess, nameKnown, previewFor } from "@/lib/access";
 import { buildElementReport } from "@/lib/element-report";
 import { ToolNav } from "@/components/ToolNav";
 import { BackToReport } from "@/components/BackToReport";
@@ -30,7 +30,7 @@ async function Element({ params }: { params: PageProps<"/scans/[id]/elements/[ke
   if (!scan || scan.status !== "done") notFound();
 
   // Same lead gate as the full report: the detail is part of it.
-  if (!(await hasAccess(scan))) return <LeadGatePage scanId={scan.id} site={scan.site} brief={scan.brief} nameKnown={await nameKnown()} />;
+  if (!(await hasAccess(scan))) return <LeadGatePage scanId={scan.id} site={scan.site} brief={scan.brief} nameKnown={await nameKnown()} preview={previewFor(scan)} />;
 
   let wanted = key;
   try {

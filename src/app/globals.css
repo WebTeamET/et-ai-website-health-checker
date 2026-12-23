@@ -495,8 +495,9 @@ select {
 }
 @media print { .ec-badge::after { display: none; } }
 
-/* Reference section look: key words in brand gold (#eda800) and the warm beige section with faint dots. */
-.ec-gold { color: #eda800; }
+/* Reference section look: key words in gold and the warm beige section with faint dots.
+   Gold text on light backgrounds uses the darker shade so it can be read. */
+.ec-gold { color: var(--color-gold-text); }
 .ec-sec-light {
   background: radial-gradient(circle, rgb(15 15 16 / 0.07) 1px, transparent 1.4px) 0 0 / 22px 22px, #f6f4ee;
 }

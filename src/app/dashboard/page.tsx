@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { listScans } from "@/lib/store";
-import { detailsPending } from "@/lib/access";
 import { currentOwner } from "@/lib/owner";
 import type { ScanListItem } from "@/lib/types";
 import { ToolNav } from "@/components/ToolNav";
@@ -38,11 +37,7 @@ async function ScanHistory() {
   // Only this browser's own scans (see src/lib/owner.ts). Competitor scans are
   // benchmarks; they show on the scan they belong to, not here.
   const owner = await currentOwner();
-  const mine = owner ? (await listScans({ owner })).filter((s) => s.role !== "competitor") : [];
-  // No scores here either until they've given their details (see src/lib/access.ts).
-  const pending = await detailsPending(owner);
-  const scans = mine.map((s) => (pending(s) ? { ...s, summary: undefined } : s));
-
+  const scans = owner ? (await listScans({ owner })).filter((s) => s.role !== "competitor") : [];
   if (!scans.length) {
     return (
       <div className="card mt-8 p-10 text-center">
@@ -60,7 +55,6 @@ async function ScanHistory() {
 
   return (
     <div className="mt-8 space-y-6">
-      {mine.some(pending) && <p className="rounded-xl bg-gold-wash p-4">Some scores are hidden. Open the scan and confirm your details to see them.</p>}
       {[...bySite.entries()].map(([site, list]) => {
         const done = list.filter((s) => s.status === "done" && s.summary);
         const latest = done[0]?.summary;
@@ -114,7 +108,7 @@ async function ScanHistory() {
                       <td className="px-5 py-3">{s.summary?.byRelease.blocker ?? "—"}</td>
                       <td className="px-5 py-3">{s.summary?.totalIssues ?? "—"}</td>
                       <td className="px-5 py-3 whitespace-nowrap">
-                        <Link href={pending(s) ? `/?scan=${s.id}` : `/scans/${s.id}`} className="font-medium text-gold-text underline">
+                        <Link href={`/scans/${s.id}`} className="font-medium text-gold-text underline">
                           View<span className="sr-only"> scan from {new Date(s.createdAt).toLocaleString()}</span>
                         </Link>
                       </td>

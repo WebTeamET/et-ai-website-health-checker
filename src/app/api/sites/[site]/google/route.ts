@@ -7,6 +7,7 @@ import { ownedSite } from "@/lib/site-access";
 import { checkGa4Property, findGscProperty, ga4Report, gscReport, GoogleError, parsePropertyId } from "@/lib/google";
 import { clientIp, rateLimited } from "@/lib/rate-limit";
 import type { OwnerSiteData } from "@/lib/types";
+import { SORRY } from "@/lib/messages";
 
 /** Pull fresh numbers for whatever is connected. Errors are saved so the UI can show them. */
 async function sync(mine: OwnerSiteData): Promise<string[]> {
@@ -17,14 +18,20 @@ async function sync(mine: OwnerSiteData): Promise<string[]> {
     tasks.push(
       ga4Report(g.ga4PropertyId, mine.site)
         .then((d) => void (mine.imports.ga4 = d))
-        .catch((e) => void errors.push(`Analytics: ${e instanceof GoogleError ? e.message : "failed"}`)),
+        .catch((e) => {
+          console.error("[google] Analytics sync failed", e);
+          errors.push(`Analytics: ${e instanceof GoogleError ? e.message : SORRY}`);
+        }),
     );
   }
   if (g.gscSiteUrl) {
     tasks.push(
       gscReport(g.gscSiteUrl, mine.site)
         .then((d) => void (mine.imports.gsc = d))
-        .catch((e) => void errors.push(`Search Console: ${e instanceof GoogleError ? e.message : "failed"}`)),
+        .catch((e) => {
+          console.error("[google] Search Console sync failed", e);
+          errors.push(`Search Console: ${e instanceof GoogleError ? e.message : SORRY}`);
+        }),
     );
   }
   await Promise.all(tasks);

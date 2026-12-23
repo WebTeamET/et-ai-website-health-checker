@@ -27,7 +27,7 @@ import {
 import { launchBrowser } from "../src/lib/browser";
 import { isHostSafe } from "../src/lib/url-safety";
 import { repairSummary } from "../src/lib/repair";
-import { overallHealth, scoreAll, summarise } from "../src/lib/scoring";
+import { overallHealth, pageScores, seoRead, summarise } from "../src/lib/scoring";
 import { siteSecurity } from "./security";
 import { brokenLinks } from "./errors";
 import type { RawIssue } from "./findings";
@@ -194,7 +194,7 @@ async function scanOnePage(
     await saveShots(scan.id, shots).catch((e) => console.warn("[worker] Could not save element pictures:", e instanceof Error ? e.message : e));
   }
   scan.engineVersion = first.engineVersion;
-  const scores = scoreAll(issues, first.seo?.notApplicable);
+  const scores = pageScores(issues, first.seo);
   return {
     page: {
       url: first.url,
@@ -220,7 +220,7 @@ async function scanOnePage(
 /** Turn browser errors into something a site owner can act on. */
 function friendlyError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
-  if (raw === "PAGE_TIME_LIMIT") return "This page took too long to check.";
+  if (raw === "PAGE_TIME_LIMIT") return TOOK_TOO_LONG;
   if (/^BOT_PROTECTION/.test(raw))
     return "This site's firewall blocked our scanner (it shows automated visitors a security check). The site owner can allow the scanner, then scan again.";
   if (/ERR_NAME_NOT_RESOLVED/.test(raw)) return "We couldn't find this domain. Check the spelling.";
@@ -228,23 +228,32 @@ function friendlyError(err: unknown): string {
   if (/ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET/.test(raw)) return "The server refused the connection.";
   if (/ERR_CERT|SSL/.test(raw)) return "The site's security certificate isn't valid.";
   if (/Timeout|timed out/i.test(raw)) return "The page took too long to load (over 30 seconds).";
-  if (/HTTP \d+/.test(raw)) return raw.split("\n")[0];
+  const status = /HTTP (\d+)/.exec(raw)?.[1];
+  if (status === "404") return "The page was not found (error 404).";
+  if (status) return `The website answered with an error (${status}), so we couldn't read the page.`;
   return "The page could not be loaded.";
 }
 
 function errorCodeFor(message: string): ScanErrorCode {
   if (/firewall blocked/.test(message)) return "bot-protection";
-  if (/HTTP 404/.test(message)) return "not-found";
+  if (/error 404/.test(message)) return "not-found";
   if (/couldn't find this domain/.test(message)) return "dns";
   if (/too long/.test(message)) return "timeout";
-  if (/HTTP \d+/.test(message)) return "http";
+  if (/answered with an error/.test(message)) return "http";
   return "other";
 }
 
 // A Vercel function has less memory than a server, so fewer pages are opened at once.
 const PAGE_CONCURRENCY = process.env.VERCEL ? 2 : 3;
 
-const PAGE_LIMIT_MS = 150_000;
+// Time limits for one scan, so nobody waits more than a few minutes. No new page is opened
+// after PAGES_MS; a page still loading at HARD_MS is left out; extra data gets a little longer.
+const PAGES_MS = 150_000;
+const HARD_MS = 180_000;
+const EXTRA_MS = 15_000;
+const TOOK_TOO_LONG = "This page took too long to check.";
+// A scan cut off this many times (server stopped part-way) is failed instead of restarting for ever.
+const MAX_ATTEMPTS = 2;
 
 async function runScan(scan: Scan, deadline: number) {
   const started = Date.now();
@@ -263,14 +272,14 @@ async function runScanInner(scan: Scan, started: number, deadline: number) {
   scan.progress = { stage: "Opening the page", pagesDone: 0, pagesTotal: 1 };
   await saveScan(scan);
 
-  // A serverless run is killed at its time limit, which would leave the scan stuck and
-  // restarting for ever. So a page that hangs is given up on before that happens.
-  const withinTime = <T>(work: Promise<T>): Promise<T> => {
-    if (deadline === Infinity) return work; // the long-running worker has no limit
-    const ms = Math.max(1_000, Math.min(PAGE_LIMIT_MS, deadline + 60_000 - Date.now()));
+  // `deadline` is the serverless limit (none for the long-running worker), with its own margin.
+  const pagesEnd = Math.min(deadline, started + PAGES_MS);
+  const hardEnd = Math.min(deadline + 40_000, started + HARD_MS);
+  /** Gives up on `work` at `end`; the scan then carries on with what it has. */
+  const withinTime = <T>(work: Promise<T>, end = hardEnd): Promise<T> => {
     let timer: ReturnType<typeof setTimeout>;
     const limit = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error("PAGE_TIME_LIMIT")), ms);
+      timer = setTimeout(() => reject(new Error("PAGE_TIME_LIMIT")), Math.max(1_000, end - Date.now()));
     });
     return Promise.race([work, limit]).finally(() => clearTimeout(timer));
   };
@@ -295,16 +304,16 @@ async function runScanInner(scan: Scan, started: number, deadline: number) {
 
   // Site-level security (certificate, http→https) runs alongside the first page.
   // Public data (real-visitor speed, popularity, domain, sitemap) runs alongside the page scans.
-  const publicData = gatherPublicData(scan.url).catch(() => undefined);
-  const [links, siteIssues] = await Promise.all([scanUrl(scan.url, 0), siteSecurity(scan.url).catch((): RawIssue[] => [])]);
+  const publicData = gatherPublicData(scan.url).catch((err) => void console.error("[worker] Public data failed", err));
+  const [links, siteIssues] = await Promise.all([scanUrl(scan.url, 0), withinTime(siteSecurity(scan.url)).catch((): RawIssue[] => [])]);
 
   // Whole-site scans: discover more pages from the first one, then scan them in parallel batches.
   const rest = scan.mode === "site" && results[0] && !results[0].error ? pickPages(results[0].url, links, scan.maxPages).slice(1) : [];
   const total = 1 + rest.length;
   let done = 1;
   for (let i = 0; i < rest.length; i += PAGE_CONCURRENCY) {
-    // Out of time (serverless limit): report the pages already read instead of losing them all.
-    if (Date.now() > deadline) break;
+    // Out of time: report the pages already read instead of losing them all.
+    if (Date.now() > pagesEnd) break;
     const batch = rest.slice(i, i + PAGE_CONCURRENCY);
     scan.pages = results.filter(Boolean);
     scan.progress = {
@@ -321,11 +330,12 @@ async function runScanInner(scan: Scan, started: number, deadline: number) {
   scan.progress = { stage: "Building your report", pagesDone: done, pagesTotal: total };
   await saveScan(scan);
 
-  scan.publicData = await publicData;
+  const extras = await withinTime(publicData, hardEnd + EXTRA_MS).catch(() => undefined);
+  scan.publicData = extras || undefined;
   if (scan.publicData) {
     scan.publicData.tech = results.find((r) => r && !r.error)?.tech;
     const startTech = techByPage.find(Boolean);
-    scan.publicData.techInfo = startTech && (await checkVersions(startTech));
+    scan.publicData.techInfo = startTech && (await withinTime(checkVersions(startTech), hardEnd + EXTRA_MS).catch(() => undefined));
   }
 
   // Business journey map across all scanned pages, plus site-level journey concerns.
@@ -338,11 +348,22 @@ async function runScanInner(scan: Scan, started: number, deadline: number) {
   // Attach site-level findings to the first page and rescore it.
   if (results[0] && !results[0].error && siteIssues.length) {
     results[0].issues.push(...siteIssues.map((issue, k) => ({ ...issue, id: `0:${issue.ruleId}:site${k}` })));
-    results[0].scores = scoreAll(results[0].issues, results[0].seo?.notApplicable);
+    results[0].scores = pageScores(results[0].issues, results[0].seo);
     results[0].score = results[0].scores.accessibility;
   }
 
   scan.pages = results.filter(Boolean);
+  // Said on the report, so a partial result is never read as a complete one.
+  const late = scan.pages.filter((p) => p.error === TOOK_TOO_LONG).length;
+  const skipped = total - done;
+  const noSeo = scan.pages.filter((p) => !p.error && !seoRead(p)).length;
+  const missing = [
+    skipped > 0 && `${skipped} more ${skipped === 1 ? "page was" : "pages were"} not checked because we ran out of time.`,
+    late > 0 && `${late} ${late === 1 ? "page" : "pages"} took too long to load and ${late === 1 ? "is" : "are"} not in the score.`,
+    noSeo > 0 && `Search (SEO) checks could not run on ${noSeo} ${noSeo === 1 ? "page" : "pages"}, so ${noSeo === 1 ? "it is" : "they are"} not in the SEO score.`,
+    !scan.publicData && "Google's real-visitor speed data and some site details did not arrive in time.",
+  ].filter((m): m is string => Boolean(m));
+  scan.notChecked = missing.length ? missing : undefined;
   scan.summary = { ...summarise(scan.pages), durationSec: Math.round((Date.now() - started) / 1000) };
   scan.finishedAt = new Date().toISOString();
   if (scan.summary.pagesScanned === 0) {
@@ -498,7 +519,17 @@ export async function runNextScan(deadline = Infinity): Promise<boolean> {
   if (!scan) return false;
   console.log(`[worker] Scanning ${scan.url} (${scan.id})`);
   current = scan;
+  scan.attempts = (scan.attempts ?? 0) + 1;
   try {
+    if (scan.attempts > MAX_ATTEMPTS) {
+      console.error(`[worker] Giving up on ${scan.id} after ${MAX_ATTEMPTS} attempts`);
+      scan.status = "failed";
+      scan.error = "We couldn't finish checking this website in time. Please try again later, or check fewer pages.";
+      scan.errorCode = "timeout";
+      scan.finishedAt = new Date().toISOString();
+      await saveScan(scan);
+      return true;
+    }
     await runScan(scan, deadline);
     console.log(`[worker] Done ${scan.id}: score ${scan.summary?.score ?? "-"}`);
     await notifyWatchers(scan).catch(log("Watcher alerts failed"));
@@ -506,7 +537,7 @@ export async function runNextScan(deadline = Infinity): Promise<boolean> {
     console.error(`[worker] Failed ${scan.id}`, err);
     const latest = (await getScan(scan.id).catch(() => null)) ?? scan;
     latest.status = "failed";
-    latest.error = "The scanner hit an unexpected error.";
+    latest.error = "Something went wrong on our side. Please try again in a few minutes.";
     latest.finishedAt = new Date().toISOString();
     // If this fails too, the stale check puts the scan back in the queue later.
     await saveScan(latest).catch(log("Could not save the failure"));

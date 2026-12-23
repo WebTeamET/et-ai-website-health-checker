@@ -28,6 +28,9 @@ export function groupIssues(issues: Issue[]): GroupedIssue[] {
   return [...map.values()];
 }
 
+/** Confirmed serious problems. These are shown first, and a site that has one is never called "good". */
+export const isCritical = (i: Pick<Issue, "source" | "impact">) => i.source === "automated" && (i.impact === "critical" || i.impact === "serious");
+
 const GROUP_ORDER = { blocker: 0, "fix-soon": 1, "can-wait": 2 };
 const IMPACT_ORDER = { critical: 0, serious: 1, moderate: 2, minor: 3 };
 

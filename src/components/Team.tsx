@@ -11,7 +11,7 @@ export const useFix = (ruleId: string) => useContext(Fixes)?.[ruleId];
 
 export function TeamNote() {
   return (
-    <p className="rounded-xl border border-[#d9d2f5] bg-[#f7f5ff] px-4 py-3 text-sm text-[#4b3aa8]">
+    <p className="mx-auto w-full max-w-[1280px] rounded-xl border border-[#d9d2f5] bg-[#f7f5ff] px-4 py-3 text-sm text-[#4b3aa8]">
       <strong className="font-medium">Team view.</strong> Only you can see how to fix each problem. Visitors see the problem only.{" "}
       <a href="/leads" className="font-medium underline underline-offset-2">
         Leads

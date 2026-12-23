@@ -14,6 +14,7 @@ import { buildRoadmap, EFFORT_INFO, timeLabel, type RoadmapItem } from "@/lib/ro
 import { SOURCE_INFO } from "@/lib/imports";
 import { ImpactBadge } from "./Badges";
 import { GoogleConnect } from "./GoogleConnect";
+import { SORRY } from "@/lib/messages";
 
 export interface Insights {
   history: { id: string; createdAt: string; score: number; health: number; trigger?: string }[];
@@ -342,7 +343,7 @@ function SourceCard({ source, site, onChange }: { source: DataSource; site: Site
     const res = await fetch(`/api/sites/${encodeURIComponent(site.site)}/imports`, { method: "POST", body: form });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
-    setMessage(res.ok ? `Imported ${data.rows} pages (${data.columns.join(", ")}).` : data.error ?? "Upload failed.");
+    setMessage(res.ok ? `Imported ${data.rows} pages (${data.columns.join(", ")}).` : data.error ?? SORRY);
     if (res.ok) onChange();
   }
 

@@ -32,6 +32,9 @@ export function scorePage(issues: Issue[], domain: Domain = "accessibility"): nu
   return Math.max(0, Math.round(100 - cost));
 }
 
+/** True if this page's search (SEO) details were read and checked. */
+export const seoRead = (p: Pick<PageResult, "seo">) => Boolean(p.seo && !p.seo.unscored);
+
 export function summarise(pages: PageResult[]): ScanSummary {
   const ok = pages.filter((p) => !p.error);
   const byImpact: Record<Impact, number> = { critical: 0, serious: 0, moderate: 0, minor: 0 };
@@ -69,9 +72,13 @@ export function summarise(pages: PageResult[]): ScanSummary {
     }
   }
 
-  const avg = (d: Domain) =>
-    ok.length ? Math.round(ok.reduce((sum, p) => sum + (p.scores?.[d] ?? scorePage(p.issues, d)), 0) / ok.length) : 0;
+  const avg = (d: Domain, list = ok) =>
+    list.length ? Math.round(list.reduce((sum, p) => sum + (p.scores?.[d] ?? scorePage(p.issues, d)), 0) / list.length) : 0;
   const scores = Object.fromEntries(DOMAINS.map((d) => [d, avg(d)])) as Record<Domain, number>;
+  // SEO only counts pages whose search details were read; if none were, there is no SEO score.
+  const withSeo = ok.filter(seoRead);
+  if (withSeo.length) scores.seo = avg("seo", withSeo);
+  else delete (scores as Partial<typeof scores>).seo;
   const score = scores.accessibility;
 
   return {
@@ -96,6 +103,21 @@ export function scoreBand(score: number): { label: string; tone: "good" | "fair"
   return { label: "Poor", tone: "poor" };
 }
 
+/** Was any speed figure read at all: ours during the scan, or Google's? */
+export function speedMeasured(scan: Pick<Scan, "pages" | "publicData">): boolean {
+  return (
+    scan.publicData?.realSpeed?.status === "ok" ||
+    scan.publicData?.lab?.status === "ok" ||
+    scan.pages.some((p) => !p.error && Boolean(p.loadMs || p.vitals?.lcp || p.vitals?.fcp))
+  );
+}
+
+/** The word shown beside the health score. A critical problem outranks a high score. */
+export function verdict(score: number, critical: number): { label: string; tone: "good" | "fair" | "poor" } {
+  if (critical > 0) return { label: critical === 1 ? "1 critical problem" : `${critical} critical problems`, tone: "poor" };
+  return scoreBand(score);
+}
+
 // SEO uses Lighthouse's own checks and weights (v13), so a page scores the same as in
 // PageSpeed Insights. Each check passes or fails; being blocked from search weighs most.
 const SEO_AUDITS: { id: string; weight: number; rules: string[] }[] = [
@@ -117,6 +139,13 @@ function seoScore(issues: Issue[], notApplicable: string[]): number {
   const total = audits.reduce((n, a) => n + a.weight, 0);
   const passed = audits.filter((a) => !a.rules.some((r) => failed.has(r))).reduce((n, a) => n + a.weight, 0);
   return Math.round((passed / total) * 100);
+}
+
+/** A page's scores, leaving out SEO when it could not be read (nothing found is not a pass). */
+export function pageScores(issues: Issue[], seo: PageResult["seo"]): Record<Domain, number> {
+  const scores = scoreAll(issues, seo?.notApplicable);
+  if (!seoRead({ seo })) delete (scores as Partial<typeof scores>).seo;
+  return scores;
 }
 
 /** All per-domain scores for a page. `seoNotApplicable`: see SeoFacts.notApplicable. */

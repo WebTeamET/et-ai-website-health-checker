@@ -10,14 +10,15 @@ import { connection } from "next/server";
 import { getScan, publicScan } from "@/lib/store";
 import { briefLabel, GOALS } from "@/lib/brief";
 import { appUrl } from "@/lib/email";
-import { hasAccess, nameKnown } from "@/lib/access";
-import { groupIssues, sortGrouped, type GroupedIssue } from "@/lib/group";
+import { hasAccess, nameKnown, previewFor } from "@/lib/access";
+import { groupIssues, sortGrouped, type GroupedIssue, isCritical } from "@/lib/group";
 import { DOMAIN_LABELS } from "@/lib/rules";
 import { guidanceFor, plainTitle } from "@/lib/guidance";
 import { buildRoadmap, hoursLabel } from "@/lib/roadmap";
-import { scoreBand } from "@/lib/scoring";
+import { scoreBand, verdict } from "@/lib/scoring";
 import type { Domain, Impact, Scan } from "@/lib/types";
 import { LeadGatePage } from "@/components/LeadGate";
+import { LoadingReport } from "@/components/LoadingReport";
 import { SavePdfButton } from "@/components/SavePdf";
 import { HealthRing } from "@/components/SimpleReport";
 import { shortTime } from "@/lib/fix-climb";
@@ -29,7 +30,7 @@ export const metadata = { title: "Website report" };
 export default function ReportPage({ params }: PageProps<"/scans/[id]/report">) {
   return (
     <div className="page-wide print:p-0">
-      <Suspense fallback={<p className="text-muted">Loading report…</p>}>
+      <Suspense fallback={<LoadingReport />}>
         <Report params={params} />
       </Suspense>
     </div>
@@ -68,12 +69,14 @@ async function Report({ params }: { params: PageProps<"/scans/[id]/report">["par
     );
   }
 
-  if (!(await hasAccess(found))) return <LeadGatePage scanId={scan.id} site={scan.site} brief={scan.brief} nameKnown={await nameKnown()} />;
+  if (!(await hasAccess(found))) return <LeadGatePage scanId={scan.id} site={scan.site} brief={scan.brief} nameKnown={await nameKnown()} preview={previewFor(found)} />;
 
   const s = scan.summary;
   const issues = sortGrouped(groupIssues(scan.pages.flatMap((p) => p.issues)));
   const roadmap = buildRoadmap(issues, {}, scan.brief);
-  const all = [...roadmap.now, ...roadmap.next, ...roadmap.later];
+  // Critical problems first; otherwise the roadmap's ranking is kept.
+  const all = [...roadmap.now, ...roadmap.next, ...roadmap.later].sort((a, b) => Number(isCritical(b.issue)) - Number(isCritical(a.issue)));
+  const critical = issues.filter(isCritical).length;
   const errors = issues.filter((i) => i.source === "automated");
   const warnings = issues.filter((i) => i.source === "warning");
   const health = overallHealth(scan);
@@ -117,10 +120,10 @@ async function Report({ params }: { params: PageProps<"/scans/[id]/report">["par
           <div className="grid max-w-[460px] grid-cols-2 gap-3">
             <div className="ec-stat rounded-[22px] bg-white px-5 py-5">
               <p className="font-mono text-[11px] tracking-[0.1em] text-muted uppercase">Health score</p>
-              <HealthRing value={health} tone={scoreBand(health).tone} />
+              <HealthRing value={health} tone={verdict(health, critical).tone} />
               <p className="sr-only">{health} out of 100</p>
-              <p className="mt-2 text-center text-sm font-semibold" style={{ color: TONE_TEXT[scoreBand(health).tone] }}>
-                {scoreBand(health).label}
+              <p className="mt-2 text-center text-sm font-semibold" style={{ color: TONE_TEXT[verdict(health, critical).tone] }}>
+                {verdict(health, critical).label}
               </p>
             </div>
             <div className="ec-time flex flex-col rounded-[22px] bg-gold/80 px-5 py-5">
@@ -161,7 +164,8 @@ async function Report({ params }: { params: PageProps<"/scans/[id]/report">["par
       </header>
 
       <Section id="summary" n={1} title="At a glance">
-        <p className="text-[17px] leading-[1.65] print:text-[15px]">{summaryText(scan, health, all[0]?.issue)}</p>
+        <p className="text-[17px] leading-[1.65] print:text-[15px]">{summaryText(scan, health, critical, all[0]?.issue)}</p>
+        {scan.notChecked && <p className="mt-3 font-semibold">{scan.notChecked.join(" ")}</p>}
         <ul className="mt-7 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Stat value={errors.length} label={errors.length === 1 ? "Error" : "Errors"} hint="Confirmed, lower the score" tone={errors.length ? "red" : "green"} />
           <Stat value={issues.filter((i) => i.source === "warning").length} label="Warnings" hint="Worth improving" tone="amber" />
@@ -274,10 +278,10 @@ const roundHours = (h: number) => (h >= 1 ? Math.round(h) : h);
 const firstSentence = (text: string) => text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text;
 
 /** A plain-language paragraph a business owner can read in ten seconds. */
-function summaryText(scan: Scan, health: number, first?: GroupedIssue): string {
+function summaryText(scan: Scan, health: number, critical: number, first?: GroupedIssue): string {
   const s = scan.summary!;
   const parts = [
-    `We checked ${plural(s.pagesScanned, "page")} of ${scan.site} on ${scan.viewports.join(" and ")}. Overall health is ${health} out of 100 (${scoreBand(health).label.toLowerCase()}).`,
+    `We checked ${plural(s.pagesScanned, "page")} of ${scan.site} on ${scan.viewports.join(" and ")}. Overall health is ${health} out of 100 (${verdict(health, critical).label.toLowerCase()}).`,
     s.byRelease.blocker
       ? `${s.byRelease.blocker === 1 ? "1 launch blocker stops" : `${s.byRelease.blocker} launch blockers stop`} some visitors from using the site.`
       : "There are no launch blockers.",

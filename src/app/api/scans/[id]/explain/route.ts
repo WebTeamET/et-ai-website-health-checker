@@ -87,6 +87,7 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/scans/[id]/
     return Response.json({ text, cached: false });
   } catch (err) {
     if (err instanceof Anthropic.AuthenticationError || (err instanceof Error && /credentials|api key|apiKey|authToken/i.test(err.message))) {
+      console.error("[explain] no AI credentials", err);
       return Response.json({ error: "AI explanations aren't switched on yet." }, { status: 503 });
     }
     if (err instanceof Anthropic.RateLimitError) {
