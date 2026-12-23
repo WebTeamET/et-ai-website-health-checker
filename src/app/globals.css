@@ -497,7 +497,8 @@ select {
 
 /* Reference section look: key words in gold and the warm beige section with faint dots.
    Gold text on light backgrounds uses the darker shade so it can be read. */
-.ec-gold { color: var(--color-gold-text); }
+/* Large heading words only: a warm gold, 3.5:1 on white (passes for large text, not for small). */
+.ec-gold { color: #b87e00; }
 .ec-sec-light {
   background: radial-gradient(circle, rgb(15 15 16 / 0.07) 1px, transparent 1.4px) 0 0 / 22px 22px, #f6f4ee;
 }
